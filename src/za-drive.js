@@ -121,6 +121,8 @@ for(let i=0;i<100;i++){
 }
 const modelLoader=new GLTFLoader()
 const modelCache=new Map()
+const wheelAuditRegistry=new Map()
+if(typeof window!=='undefined')window.__ZA_WHEEL_AUDIT__=wheelAuditRegistry
 async function loadVehicle(spec){
   if(!modelCache.has(spec.asset)) modelCache.set(spec.asset,modelLoader.loadAsync(spec.asset))
   const gltf=await modelCache.get(spec.asset)
@@ -250,6 +252,7 @@ async function loadVehicle(spec){
   model.userData.wheelRigValid=wheels.length===4&&new Set(wheels.map(w=>w.node.uuid)).size===4&&missingCorners.length===0&&wheels.every(w=>w.geometryValid&&Number.isFinite(w.radius)&&w.radius>=.18&&w.radius<=.75)
   const audit=wheels.map(w=>{const p=new THREE.Vector3();w.node.getWorldPosition(p);return {corner:(w.front?'F':'R')+(w.side?'R':'L'),node:w.node.name,axis:w.axisLabel,radius:+w.radius.toFixed(2),geometry:w.geometrySize,x:+p.x.toFixed(2),z:+p.z.toFixed(2)}})
   model.userData.wheelRigReport={asset:spec.asset,valid:model.userData.wheelRigValid,found:foundCorners,missing:missingCorners,method:wheels.map(w=>w.inferred?'geometry-inferred':'named'),wheels:audit}
+  wheelAuditRegistry.set(spec.name,model.userData.wheelRigReport)
   if(!model.userData.wheelRigValid)console.warn('Wheel rig audit failed:',spec.name,model.userData.wheelRigReport)
   else console.info('Wheel rig audit passed:',spec.name,model.userData.wheelRigReport)
   return model
@@ -397,12 +400,14 @@ function update(dt){
  if(c.hand&&speed>25)speed=Math.max(0,speed-3.8*dt)
  const edgeDepth=Math.max(0,Math.abs(positionX)-6.1)
  if(edgeDepth>0){
-   const contact=THREE.MathUtils.clamp(edgeDepth/1.25,0,1)
-   lateralVelocity-=Math.sign(positionX)*Math.min(8.5,edgeDepth*(3.2+Math.abs(speed)*.012))*dt
-   speed-=Math.sign(speed||1)*(2.5+contact*12)*dt
-   cameraImpact=Math.max(cameraImpact,contact*(.18+Math.min(.5,Math.abs(speed)/260)))
+   const contact=THREE.MathUtils.clamp(edgeDepth/1.25,0,1),wallSide=Math.sign(positionX)
+   const lateralImpact=Math.abs(lateralVelocity)*contact
+   lateralVelocity-=wallSide*Math.min(10.5,edgeDepth*(3.4+Math.abs(speed)*.014))*dt
+   lateralVelocity*=1-contact*.08
+   speed-=Math.sign(speed||1)*(2.5+contact*12+lateralImpact*.22)*dt
+   cameraImpact=Math.max(cameraImpact,contact*(.2+Math.min(.62,Math.abs(speed)/230)+Math.min(.22,lateralImpact*.025)))
  }
- if(Math.abs(positionX)>7.35){const wallSide=Math.sign(positionX);positionX=wallSide*7.35;lateralVelocity=-wallSide*Math.abs(lateralVelocity)*.24;speed-=Math.sign(speed||1)*18*dt;cameraImpact=Math.max(cameraImpact,.65)}
+ if(Math.abs(positionX)>7.35){const wallSide=Math.sign(positionX),impactSpeed=Math.abs(lateralVelocity);positionX=wallSide*7.35;lateralVelocity=-wallSide*impactSpeed*.18;speed-=Math.sign(speed||1)*(18+impactSpeed*.45)*dt;cameraImpact=Math.max(cameraImpact,.72+Math.min(.25,impactSpeed*.02))}
  positionX=THREE.MathUtils.clamp(positionX,-7.35,7.35)
  driftAmount=THREE.MathUtils.clamp(Math.abs(lateralVelocity)*.22+(c.hand&&speed>30?.35:0),0,1)
  $('surface-state').textContent=offroad?'OFF-ROAD · LOW GRIP':'ASPHALT · HIGH GRIP'
@@ -439,7 +444,9 @@ function update(dt){
    const desired=THREE.MathUtils.clamp(wheelSurfaceY-bodySurfaceY+roughness+(w.front?bodyPitch:-bodyPitch)*.35-antiRoll,-w.suspensionTravel,w.suspensionTravel)
    const suspensionFrequency=THREE.MathUtils.clamp((spec.spring||1)*13,8,18)
    const suspensionDamping=THREE.MathUtils.clamp(spec.damping||1,.7,1.5)
-   w.suspensionOffset=THREE.MathUtils.damp(w.suspensionOffset,desired,suspensionFrequency/suspensionDamping,dt)
+   const contactLoad=THREE.MathUtils.clamp(1+Math.abs(lateralVelocity)*.012+Math.abs(speed)*.0007,.9,1.45)
+   const dampedTarget=THREE.MathUtils.clamp(desired*contactLoad,-w.suspensionTravel,w.suspensionTravel)
+   w.suspensionOffset=THREE.MathUtils.damp(w.suspensionOffset,dampedTarget,suspensionFrequency/suspensionDamping,dt)
    const targetWorld=wheelWorld.clone();targetWorld.y+=w.suspensionOffset
    w.node.parent.worldToLocal(targetWorld);w.node.position.copy(targetWorld)
  })
