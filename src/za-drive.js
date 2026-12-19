@@ -266,7 +266,7 @@ async function loadVehicle(spec){
   const expectedCorners=['FL','FR','RL','RR'],foundCorners=wheels.map(w=>(w.front?'F':'R')+(w.side?'R':'L'))
   const missingCorners=expectedCorners.filter(corner=>!foundCorners.includes(corner))
   model.userData.wheelRigValid=wheels.length===4&&new Set(wheels.map(w=>w.node.uuid)).size===4&&missingCorners.length===0&&wheels.every(w=>w.geometryValid&&Number.isFinite(w.radius)&&w.radius>=.18&&w.radius<=.75&&w.spinAxis.lengthSq()>.98&&w.spinAxis.lengthSq()<1.02)
-  const audit=wheels.map(w=>{const p=new THREE.Vector3(),worldAxis=w.spinAxis.clone().transformDirection(w.node.matrixWorld);w.node.getWorldPosition(p);return {corner:(w.front?'F':'R')+(w.side?'R':'L'),node:w.node.name,nodeUuid:w.node.uuid,parent:w.node.parent?.name||null,axis:w.axisLabel,spinAxis:w.spinAxis.toArray().map(n=>+n.toFixed(3)),worldSpinAxis:worldAxis.toArray().map(n=>+n.toFixed(3)),radius:+w.radius.toFixed(3),geometry:w.geometrySize,x:+p.x.toFixed(3),y:+p.y.toFixed(3),z:+p.z.toFixed(3),method:w.inferred?'geometry-inferred':'named',inferenceScore:w.inferenceScore??null,inferenceDistance:w.inferenceDistance??null,inferenceConfidence:w.inferenceConfidence??1}})
+  const audit=wheels.map(w=>{const p=new THREE.Vector3(),worldAxis=w.spinAxis.clone().transformDirection(w.node.matrixWorld);w.node.getWorldPosition(p);return {corner:(w.front?'F':'R')+(w.side?'R':'L'),node:w.node.name,nodeUuid:w.node.uuid,parent:w.node.parent?.name||null,axis:w.axisLabel,spinAxis:w.spinAxis.toArray().map(n=>+n.toFixed(3)),worldSpinAxis:worldAxis.toArray().map(n=>+n.toFixed(3)),radius:+w.radius.toFixed(3),geometry:w.geometrySize,geometryValid:w.geometryValid,axisUnitLength:+w.spinAxis.length().toFixed(4),suspensionTravel:+w.suspensionTravel.toFixed(3),x:+p.x.toFixed(3),y:+p.y.toFixed(3),z:+p.z.toFixed(3),method:w.inferred?'geometry-inferred':'named',inferenceScore:w.inferenceScore??null,inferenceDistance:w.inferenceDistance??null,inferenceConfidence:w.inferenceConfidence??1}})
   const modelSize=new THREE.Box3().setFromObject(model).getSize(new THREE.Vector3())
   model.userData.wheelRigReport={asset:spec.asset,status:'loaded',error:null,valid:model.userData.wheelRigValid,modelScale:model.scale.toArray().map(n=>+n.toFixed(4)),modelSize:modelSize.toArray().map(n=>+n.toFixed(3)),found:foundCorners,missing:missingCorners,method:wheels.map(w=>w.inferred?'geometry-inferred':'named'),wheels:audit}
   wheelAuditRegistry.set(spec.name,{...model.userData.wheelRigReport,status:'success',error:null})
@@ -408,9 +408,10 @@ function update(dt){
  offroad=offroadBlend>.52
  const surfaceGrip=THREE.MathUtils.lerp(1,.48*(spec.offroad||1),offroadBlend)
  const grip=spec.grip*surfaceGrip*(c.hand?.34:1)
- const steeringAuthority=THREE.MathUtils.clamp(Math.abs(speed)/42,.12,1.35)*(spec.steer||1)
+ const highSpeedSteerScale=THREE.MathUtils.lerp(1,.72,THREE.MathUtils.clamp((Math.abs(speed)-95)/125,0,1))
+ const steeringAuthority=THREE.MathUtils.clamp(Math.abs(speed)/42,.12,1.35)*(spec.steer||1)*highSpeedSteerScale
  lateralVelocity+=steer*steeringAuthority*(2.65/spec.mass)*Math.sign(speed||1)*dt
- const tyreLoad=THREE.MathUtils.clamp(1-Math.abs(lateralVelocity)*.025,.68,1)
+ const tyreLoad=THREE.MathUtils.clamp(1-Math.abs(lateralVelocity)*.025-Math.max(0,Math.abs(speed)-150)*.00045,.58,1)
  lateralVelocity*=Math.exp(-(grip*tyreLoad*(2.15+Math.abs(speed)*.006)*(spec.stability||1)+Math.max(0,1-Math.abs(speed)/220))*dt)
  if(!turn)lateralVelocity*=Math.exp(-(2.2+grip)*dt)
  lateralVelocity=THREE.MathUtils.clamp(lateralVelocity,-Math.max(1.8,Math.abs(speed)*.055),Math.max(1.8,Math.abs(speed)*.055))
