@@ -32,7 +32,7 @@ const required = [
   ['missing-corner diagnostics', 'missingCorners=expectedCorners.filter'],
   ['geometry-derived suspension travel', 'THREE.MathUtils.clamp((radius*.28+(spec.ride||0)*.16)'],
   ['anti-roll suspension coupling', 'const antiRoll=axleMate?'],
-  ['reverse-aware collision impulse', 'speed-=Math.sign(speed||1)*(2.5+contact*12)*dt']
+  ['reverse-aware collision impulse', 'speed-=Math.sign(speed||1)*(2.5+contact*12+lateralImpact*.22)*dt']
 ]
 const missing = required.filter(([, token]) => !source.includes(token)).map(([label]) => label)
 const assets = [...source.matchAll(/asset:'\.\/assets\/cars\/([^']+\.glb)'/g)].map(match => match[1])
