@@ -30,7 +30,7 @@ const required = [
   ['suspension dynamic contact load', 'const contactLoad=THREE.MathUtils.clamp(1+Math.abs(lateralVelocity)*.012'],
   ['barrier impact energy feedback', 'const lateralImpact=Math.abs(lateralVelocity)*contact'],
   ['grounded and outboard geometry inference', 'const nearGround=center.y<=modelBounds.min.y+modelSize.y*.64'],
-  ['inferred spin axis converted to node local space', 'worldAxis.transformDirection(node.matrixWorld.clone().invert())'],
+  ['inferred spin axis converted to node local space', 'worldAxis.applyQuaternion(worldQuaternion.invert()).normalize()'],
   ['per-wheel axis vector diagnostics', 'spinAxis:w.spinAxis.toArray()'],
   ['seven-asset in-page audit runner', "auditRun.addEventListener('click',async()=>"],
   ['impact-reactive camera roll', 'Math.min(.045,cameraImpact*.055)'],
