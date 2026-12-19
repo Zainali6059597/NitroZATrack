@@ -2,13 +2,13 @@ import * as THREE from 'three'
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js'
 
 const CARS = [
-  {name:'911 CARRERA S',brand:'PORSCHE',model:'CARRERA S',class:'SPORTS COUPE',power:443,top:308,accel:12.8,mass:1.0,grip:1.08,wheelbase:2.45,stance:1.92,ride:0.04,steer:1.04,stability:1.12,brake:1.02,offroad:0.92,color:0xcbd2db,asset:'./assets/cars/rear-engine-sports-coupe.glb'},
-  {name:'REVUELTO',brand:'LAMBORGHINI',model:'REVUELTO',class:'HYBRID SUPERSPORT',power:1001,top:350,accel:17.2,mass:.94,grip:1.02,wheelbase:2.62,stance:2.04,ride:0.02,steer:1.10,stability:.98,brake:1.06,offroad:.72,color:0xe8b52e,asset:'./assets/cars/mid-engine-supercar.glb'},
-  {name:'720S',brand:'MCLAREN',model:'720S',class:'SUPERCAR',power:710,top:341,accel:16.2,mass:.92,grip:1.04,wheelbase:2.58,stance:2.00,ride:0.015,steer:1.08,stability:1.02,brake:1.08,offroad:.74,color:0xb8c6d3,asset:'./assets/cars/hypercar.glb'},
-  {name:'911 GT3 RS',brand:'PORSCHE',model:'GT3 RS',class:'TRACK WEAPON',power:518,top:296,accel:13.4,mass:.98,grip:1.16,wheelbase:2.48,stance:2.02,ride:0.01,steer:1.12,stability:1.16,brake:1.14,offroad:.68,color:0xd9dce1,asset:'./assets/cars/track-day-coupe.glb'},
-  {name:'DEFENDER',brand:'LAND ROVER',model:'DEFENDER 110',class:'PERFORMANCE SUV',power:395,top:210,accel:7.2,mass:1.28,grip:.84,wheelbase:2.78,stance:1.98,ride:0.16,steer:.82,stability:1.28,brake:.92,offroad:1.28,color:0x6d8276,asset:'./assets/cars/boxy-off-roader.glb'},
-  {name:'AMG GT',brand:'MERCEDES-AMG',model:'GT 63',class:'GRAND TOURER',power:577,top:315,accel:10.8,mass:1.12,grip:.98,wheelbase:2.70,stance:2.00,ride:0.07,steer:.94,stability:1.18,brake:1.02,offroad:.92,color:0x202a38,asset:'./assets/cars/grand-tourer.glb'},
-  {name:'G-WAGON',brand:'MERCEDES-BENZ',model:'G 63',class:'LUXURY 4X4',power:577,top:240,accel:8.2,mass:1.42,grip:.78,wheelbase:2.85,stance:2.02,ride:0.19,steer:.76,stability:1.34,brake:.88,offroad:1.42,color:0x7b1f2a,asset:'./assets/cars/ranger-4x4.glb'}
+  {name:'911 CARRERA S',brand:'PORSCHE',model:'CARRERA S',class:'SPORTS COUPE',power:443,top:308,accel:12.8,mass:1.0,grip:1.08,wheelbase:2.45,stance:1.92,ride:0.04,steer:1.04,stability:1.12,brake:1.02,offroad:0.92,spring:1.02,damping:1.08,roll:1.0,steerRate:5.5,color:0xcbd2db,asset:'./assets/cars/rear-engine-sports-coupe.glb'},
+  {name:'REVUELTO',brand:'LAMBORGHINI',model:'REVUELTO',class:'HYBRID SUPERSPORT',power:1001,top:350,accel:17.2,mass:.94,grip:1.02,wheelbase:2.62,stance:2.04,ride:0.02,steer:1.10,stability:.98,brake:1.06,offroad:.72,spring:1.18,damping:1.16,roll:.82,steerRate:6.2,color:0xe8b52e,asset:'./assets/cars/mid-engine-supercar.glb'},
+  {name:'720S',brand:'MCLAREN',model:'720S',class:'SUPERCAR',power:710,top:341,accel:16.2,mass:.92,grip:1.04,wheelbase:2.58,stance:2.00,ride:0.015,steer:1.08,stability:1.02,brake:1.08,offroad:.74,spring:1.2,damping:1.18,roll:.78,steerRate:6.4,color:0xb8c6d3,asset:'./assets/cars/hypercar.glb'},
+  {name:'911 GT3 RS',brand:'PORSCHE',model:'GT3 RS',class:'TRACK WEAPON',power:518,top:296,accel:13.4,mass:.98,grip:1.16,wheelbase:2.48,stance:2.02,ride:0.01,steer:1.12,stability:1.16,brake:1.14,offroad:.68,spring:1.24,damping:1.22,roll:.72,steerRate:6.6,color:0xd9dce1,asset:'./assets/cars/track-day-coupe.glb'},
+  {name:'DEFENDER',brand:'LAND ROVER',model:'DEFENDER 110',class:'PERFORMANCE SUV',power:395,top:210,accel:7.2,mass:1.28,grip:.84,wheelbase:2.78,stance:1.98,ride:0.16,steer:.82,stability:1.28,brake:.92,offroad:1.28,spring:.78,damping:.92,roll:1.3,steerRate:4.2,color:0x6d8276,asset:'./assets/cars/boxy-off-roader.glb'},
+  {name:'AMG GT',brand:'MERCEDES-AMG',model:'GT 63',class:'GRAND TOURER',power:577,top:315,accel:10.8,mass:1.12,grip:.98,wheelbase:2.70,stance:2.00,ride:0.07,steer:.94,stability:1.18,brake:1.02,offroad:.92,spring:.94,damping:1.12,roll:1.08,steerRate:4.8,color:0x202a38,asset:'./assets/cars/grand-tourer.glb'},
+  {name:'G-WAGON',brand:'MERCEDES-BENZ',model:'G 63',class:'LUXURY 4X4',power:577,top:240,accel:8.2,mass:1.42,grip:.78,wheelbase:2.85,stance:2.02,ride:0.19,steer:.76,stability:1.34,brake:.88,offroad:1.42,spring:.72,damping:.88,roll:1.38,steerRate:4.0,color:0x7b1f2a,asset:'./assets/cars/ranger-4x4.glb'}
 ]
 const $=id=>document.getElementById(id)
 const scene=new THREE.Scene()
@@ -175,11 +175,13 @@ async function loadVehicle(spec){
     const axisIndex=dims.indexOf(Math.min(...dims))
     const spinAxis=new THREE.Vector3(axisIndex===0?1:0,axisIndex===1?1:0,axisIndex===2?1:0)
     const radius=(dims.filter((_,i)=>i!==axisIndex).reduce((sum,v)=>sum+v,0)/4)
+    const hasWheelGeometry=!localBounds.isEmpty()&&dims.every(value=>Number.isFinite(value)&&value>0)
+    if(!hasWheelGeometry)console.warn('Wheel node has no usable geometry:',spec.name,specWheel.key,node.name)
     wheels.push({
       node,front:specWheel.front,side:specWheel.sideSign>0,sideSign:specWheel.sideSign,
       spinAxis,steerAxis:new THREE.Vector3(0,1,0),spinAngle:0,
       baseQuaternion:node.quaternion.clone(),basePosition:node.position.clone(),
-      basePositionY:node.position.y,suspensionOffset:0,suspensionTravel:spec.ride>.12?.19:.105,
+      basePositionY:node.position.y,suspensionOffset:0,suspensionTravel:(spec.ride>.12?.19:.105)*(spec.spring||1),
       radius:THREE.MathUtils.clamp(radius,.18,.75),axisLabel:['X','Y','Z'][axisIndex]
     })
   }
@@ -203,7 +205,7 @@ async function loadVehicle(spec){
   model.userData.spec=spec
   model.userData.paintMaterials=paintMaterials
   model.userData.wheelRadius=wheels.length?THREE.MathUtils.clamp(wheels.reduce((sum,w)=>sum+w.radius,0)/wheels.length,.18,.75):.36
-  model.userData.wheelRigValid=wheels.length===4&&new Set(wheels.map(w=>w.node.uuid)).size===4
+  model.userData.wheelRigValid=wheels.length===4&&new Set(wheels.map(w=>w.node.uuid)).size===4&&wheels.every(w=>Number.isFinite(w.radius)&&w.radius>=.18&&w.radius<=.75)
   if(!model.userData.wheelRigValid)console.warn('Wheel rig incomplete for',spec.name,{found:wheels.length,expected:4})
   else {
     const audit=wheels.map(w=>{const p=new THREE.Vector3();w.node.getWorldPosition(p);return {corner:(w.front?'F':'R')+(w.side?'R':'L'),axis:w.axisLabel,radius:+w.radius.toFixed(2),x:+p.x.toFixed(2),z:+p.z.toFixed(2)}})
@@ -225,7 +227,7 @@ const showroomRed=new THREE.PointLight(0xe33b4b,17,14,2);showroomRed.position.se
 const showroomWorld=[ground,roadGroup,mountainGroup,sceneryGroup,terrainDetailGroup,dashGroup,roadsideGroup]
 function setShowroom(active){showroom.visible=active;showroomWorld.forEach(o=>o.visible=!active);scene.background.set(active?0x090d14:0x9db4c8);scene.fog.color.set(active?0x090d14:0x9db4c8);scene.fog.near=active?35:100;scene.fog.far=active?100:520}
 setShowroom(true)
-let selected=0,carMesh=null,driving=false,paused=false,speed=0,positionX=0,lateralVelocity=0,steer=0,distance=0,trackTravel=0,cameraMode=0,boostCharge=100,offroad=false,offroadBlend=0,driftAmount=0
+let selected=0,carMesh=null,driving=false,paused=false,speed=0,positionX=0,lateralVelocity=0,steer=0,distance=0,trackTravel=0,cameraMode=0,boostCharge=100,offroad=false,offroadBlend=0,driftAmount=0,cameraImpact=0,cameraRoll=0
 const PAINTS=[{name:'Arctic Silver',hex:0xcbd2db},{name:'Racing Red',hex:0xd92d3d},{name:'Electric Blue',hex:0x1768d5},{name:'Graphite',hex:0x252a32},{name:'Pearl White',hex:0xf0eee8},{name:'Lime',hex:0xb5d334}]
 const paintByCar=new Map()
 try{
@@ -337,7 +339,7 @@ function update(dt){
  $('boost-fill').style.width=boostCharge+'%'
  $('boost-label').textContent=boosting?'BOOST ACTIVE':'BOOST'
  const turn=(c.left?-1:0)+(c.right?1:0)
- steer=THREE.MathUtils.damp(steer,turn,turn?5.5:3.1,dt)
+ steer=THREE.MathUtils.damp(steer,turn,turn?(spec.steerRate||5.5):3.1,dt)
  const speedFactor=.2+.8*Math.min(Math.abs(speed)/110,1)
  offroad=Math.abs(positionX)>5.95
  offroadBlend=THREE.MathUtils.damp(offroadBlend,THREE.MathUtils.clamp((Math.abs(positionX)-5.35)/1.35,0,1),4.8,dt)
@@ -346,14 +348,20 @@ function update(dt){
  const grip=spec.grip*surfaceGrip*(c.hand?.34:1)
  const steeringAuthority=THREE.MathUtils.clamp(Math.abs(speed)/42,.12,1.35)*(spec.steer||1)
  lateralVelocity+=steer*steeringAuthority*(2.65/spec.mass)*Math.sign(speed||1)*dt
- lateralVelocity*=Math.exp(-(grip*(2.15+Math.abs(speed)*.006)*(spec.stability||1)+Math.max(0,1-Math.abs(speed)/220))*dt)
+ const tyreLoad=THREE.MathUtils.clamp(1-Math.abs(lateralVelocity)*.025,.68,1)
+ lateralVelocity*=Math.exp(-(grip*tyreLoad*(2.15+Math.abs(speed)*.006)*(spec.stability||1)+Math.max(0,1-Math.abs(speed)/220))*dt)
  if(!turn)lateralVelocity*=Math.exp(-(2.2+grip)*dt)
  lateralVelocity=THREE.MathUtils.clamp(lateralVelocity,-Math.max(1.8,Math.abs(speed)*.055),Math.max(1.8,Math.abs(speed)*.055))
  positionX+=lateralVelocity*dt
  if(c.hand&&speed>25)speed=Math.max(0,speed-3.8*dt)
  const edgeDepth=Math.max(0,Math.abs(positionX)-6.1)
- if(edgeDepth>0)lateralVelocity-=Math.sign(positionX)*Math.min(5.5,edgeDepth*2.8)*dt
- if(Math.abs(positionX)>7.35){positionX=Math.sign(positionX)*7.35;lateralVelocity=-Math.sign(positionX)*Math.abs(lateralVelocity)*.38;speed=Math.max(0,speed-9*dt)}
+ if(edgeDepth>0){
+   const contact=THREE.MathUtils.clamp(edgeDepth/1.25,0,1)
+   lateralVelocity-=Math.sign(positionX)*Math.min(8.5,edgeDepth*(3.2+Math.abs(speed)*.012))*dt
+   speed=Math.max(0,speed-(2.5+contact*12)*dt)
+   cameraImpact=Math.max(cameraImpact,contact*(.18+Math.min(.5,Math.abs(speed)/260)))
+ }
+ if(Math.abs(positionX)>7.35){positionX=Math.sign(positionX)*7.35;lateralVelocity=-Math.sign(positionX)*Math.abs(lateralVelocity)*.24;speed=Math.max(0,speed-18*dt);cameraImpact=Math.max(cameraImpact,.65)}
  positionX=THREE.MathUtils.clamp(positionX,-7.35,7.35)
  driftAmount=THREE.MathUtils.clamp(Math.abs(lateralVelocity)*.22+(c.hand&&speed>30?.35:0),0,1)
  $('surface-state').textContent=offroad?'OFF-ROAD · LOW GRIP':'ASPHALT · HIGH GRIP'
@@ -369,7 +377,7 @@ function update(dt){
  const curveHeading=-Math.atan2(roadCenterX(trackZ-1)-roadCenterX(trackZ+1),2)
  carAnchor.rotation.y=curveHeading-steer*.065*speedFactor
  const roadRoll=roadBank(trackZ)
- carAnchor.rotation.z=THREE.MathUtils.damp(carAnchor.rotation.z,roadRoll-steer*.028*speedFactor-Math.sign(lateralVelocity)*Math.min(.075,Math.abs(lateralVelocity)*.014),4.2,dt)
+ carAnchor.rotation.z=THREE.MathUtils.damp(carAnchor.rotation.z,roadRoll-steer*.028*speedFactor-Math.sign(lateralVelocity)*Math.min(.075,Math.abs(lateralVelocity)*.014)*(spec.roll||1),4.2,dt)
  const bodyPitch=THREE.MathUtils.clamp((gas?1:0)-(brake?1:0),-1,1)*Math.min(.025,Math.abs(speed)/4200)
  carAnchor.rotation.x=THREE.MathUtils.damp(carAnchor.rotation.x,bodyPitch,4.5,dt)
  carAnchor.position.y=roadHeight(trackZ)+(spec.ride||0)+Math.sin(distance*.42)*Math.min(.035,Math.abs(speed)/2600)
@@ -386,7 +394,9 @@ function update(dt){
    const bodySurfaceY=roadHeight(trackZ)+(carAnchor.position.x-roadCenterX(trackZ))*Math.sin(roadBank(trackZ))
    const roughness=Math.sin(distance*.34+i*Math.PI/2)*Math.min(.012,Math.abs(speed)/4200)
    const desired=THREE.MathUtils.clamp(wheelSurfaceY-bodySurfaceY+roughness+(w.front?bodyPitch:-bodyPitch)*.35,-w.suspensionTravel,w.suspensionTravel)
-   w.suspensionOffset=THREE.MathUtils.damp(w.suspensionOffset,desired,13,dt)
+   const suspensionFrequency=THREE.MathUtils.clamp((spec.spring||1)*13,8,18)
+   const suspensionDamping=THREE.MathUtils.clamp(spec.damping||1,.7,1.5)
+   w.suspensionOffset=THREE.MathUtils.damp(w.suspensionOffset,desired,suspensionFrequency/suspensionDamping,dt)
    const targetWorld=wheelWorld.clone();targetWorld.y+=w.suspensionOffset
    w.node.parent.worldToLocal(targetWorld);w.node.position.copy(targetWorld)
  })
@@ -402,12 +412,19 @@ function cameraUpdate(dt){
  if(!driving){camera.fov=THREE.MathUtils.damp(camera.fov,48,2.4,dt);camera.updateProjectionMatrix();carAnchor.rotation.y+=dt*.22;camera.position.lerp(new THREE.Vector3(6.8,3.1,7.4),1-Math.exp(-dt*2.6));camera.lookAt(carAnchor.position.x,.85,0);return}
  const target=new THREE.Vector3(carAnchor.position.x,carAnchor.position.y+1.0,0)
  const modes=[new THREE.Vector3(0,4.2,9.7),new THREE.Vector3(0,1.48,-.72),new THREE.Vector3(0,6.2,15)]
- const cameraSlip=Math.min(.12,Math.abs(lateralVelocity)*.018),cameraJitter=(Math.abs(speed)/Math.max(CARS[selected].top,1))*.018
- const speedFov=62+Math.min(9,Math.abs(speed)/CARS[selected].top*12)
+ const speedRatio=Math.min(Math.abs(speed)/Math.max(CARS[selected].top,1),1)
+ const cameraSlip=THREE.MathUtils.clamp(lateralVelocity*.018,-.2,.2)
+ cameraImpact=THREE.MathUtils.damp(cameraImpact,0,5.5,dt)
+ cameraRoll=THREE.MathUtils.damp(cameraRoll,-steer*speedRatio*.045-Math.sign(lateralVelocity)*Math.min(.035,Math.abs(lateralVelocity)*.006),3.8,dt)
+ const speedFov=62+Math.min(11,speedRatio*14)
  camera.fov=THREE.MathUtils.damp(camera.fov,speedFov,2.4,dt);camera.updateProjectionMatrix()
- camera.position.lerp(target.clone().add(modes[cameraMode]).add(new THREE.Vector3(Math.sin(distance*.7)*cameraJitter,cameraSlip,0)),1-Math.exp(-dt*(cameraMode===1?7:3.2)))
- const lookZ=cameraMode===1?-35:-9
- camera.lookAt(target.x, cameraMode===1?carAnchor.position.y+1.35:carAnchor.position.y+1.0, lookZ)
+ const lookAhead=cameraMode===1? -42 : -Math.min(22,8+speedRatio*14)
+ const shake=cameraImpact*(.035+speedRatio*.025)
+ const offset=new THREE.Vector3(Math.sin(distance*.7)*shake,cameraSlip+cameraImpact*.07,0)
+ const desiredCamera=target.clone().add(modes[cameraMode]).add(offset)
+ camera.position.lerp(desiredCamera,1-Math.exp(-dt*(cameraMode===1?8:3.6)))
+ camera.rotation.z=THREE.MathUtils.damp(camera.rotation.z,cameraRoll,4.2,dt)
+ camera.lookAt(target.x+lateralVelocity*.045, cameraMode===1?carAnchor.position.y+1.35:carAnchor.position.y+1.0, lookAhead)
 }
 let last=performance.now()
 function frame(now){requestAnimationFrame(frame);const dt=Math.min((now-last)/1000,.04);last=now;update(dt);cameraUpdate(dt);renderer.render(scene,camera)}
