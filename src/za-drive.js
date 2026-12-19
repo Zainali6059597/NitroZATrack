@@ -196,46 +196,49 @@ async function loadVehicle(spec){
       radius:THREE.MathUtils.clamp(radius,.18,.75),axisLabel:['X','Y','Z'][axisIndex],geometryValid:hasWheelGeometry,geometrySize:dims.map(value=>+value.toFixed(3))
     })
   }
-  // If the GLB has no useful wheel names, infer candidates from wheel-like mesh bounds and chassis-relative positions.
+  // Conservative geometry fallback: require tyre-like local geometry and a plausible corner position.
   if(wheels.length<4){
     model.updateMatrixWorld(true)
-    const candidates=[]
-    const modelBounds=new THREE.Box3().setFromObject(model),modelSize=modelBounds.getSize(new THREE.Vector3())
+    const candidates=[],modelBounds=new THREE.Box3().setFromObject(model),modelSize=modelBounds.getSize(new THREE.Vector3())
     model.traverse(node=>{
       if(!node.isMesh||!node.geometry||usedWheelNodes.has(node))return
+      let ancestor=node.parent,overlapsNamedRig=false
+      while(ancestor&&ancestor!==model){if(usedWheelNodes.has(ancestor)){overlapsNamedRig=true;break}ancestor=ancestor.parent}
+      if(overlapsNamedRig)return
       if(!node.geometry.boundingBox)node.geometry.computeBoundingBox()
       if(!node.geometry.boundingBox)return
-      node.updateWorldMatrix(true,false)
-      const box=node.geometry.boundingBox.clone().applyMatrix4(node.matrixWorld)
-      const size=box.getSize(new THREE.Vector3()),center=box.getCenter(new THREE.Vector3())
-      const dims=[size.x,size.y,size.z].sort((a,b)=>b-a)
+      const dimensions=node.geometry.boundingBox.getSize(new THREE.Vector3()),dims=[dimensions.x,dimensions.y,dimensions.z].sort((a,b)=>b-a)
       const roundness=dims[1]/Math.max(dims[0],.001),thinness=dims[2]/Math.max(dims[0],.001)
-      const nearGround=center.y<=modelBounds.min.y+modelSize.y*.64
-      const outboard=Math.abs(center.x)>=modelSize.x*.17
-      const axleRegion=Math.abs(center.z)>=modelSize.z*.16
-      if(roundness<.52||thinness>.78||!nearGround||!outboard||!axleRegion)return
-      candidates.push({node,center,size,score:roundness+(1-thinness)*.35})
+      const axisIndex=[dimensions.x,dimensions.y,dimensions.z].indexOf(Math.min(dimensions.x,dimensions.y,dimensions.z))
+      const radius=(dims[0]+dims[1])*.25
+      if(roundness<.62||thinness>.7||radius<.18||radius>.75)return
+      node.updateWorldMatrix(true,false)
+      const center=node.getWorldPosition(new THREE.Vector3())
+      if(center.y>modelBounds.min.y+modelSize.y*.64||Math.abs(center.x)<modelSize.x*.17||Math.abs(center.z)<modelSize.z*.16)return
+      candidates.push({node,center,dimensions,axisIndex,radius,roundness,thinness})
     })
     const halfX=Math.max(spec.stance*.5,.7),halfZ=Math.max(spec.wheelbase*.5,.8)
     const corners=[{key:'FL',front:true,sideSign:-1},{key:'FR',front:true,sideSign:1},{key:'RL',front:false,sideSign:-1},{key:'RR',front:false,sideSign:1}]
-    const chosen=new Set()
+    const chosen=new Set(),frontRearZ=candidates.map(c=>c.center.z)
+    const inferredFrontSign=frontRearZ.length?Math.sign(frontRearZ.reduce((a,b)=>a+b,0)/frontRearZ.length)||1:1
     for(const corner of corners){
       if(wheels.some(w=>w.front===corner.front&&w.sideSign===corner.sideSign))continue
-      const targetZ=(corner.front?1:-1)*halfZ,targetX=corner.sideSign*halfX
-      const ranked=candidates.filter(c=>!chosen.has(c.node)).map(c=>({...c,distance:Math.hypot((c.center.x-targetX)/Math.max(halfX,.1),(c.center.z-targetZ)/Math.max(halfZ,.1))})).sort((a,b)=>a.distance-b.distance)
+      const targetX=corner.sideSign*halfX,targetZ=(corner.front?inferredFrontSign:-inferredFrontSign)*halfZ
+      const ranked=candidates.filter(c=>!chosen.has(c.node)).map(c=>{
+        const dx=Math.abs(c.center.x-targetX)/Math.max(halfX,.1),dz=Math.abs(c.center.z-targetZ)/Math.max(halfZ,.1)
+        const distance=Math.hypot(dx,dz),score=distance+(1-c.roundness)*.45+c.thinness*.25
+        return {...c,distance,score}
+      }).sort((a,b)=>a.score-b.score)
       const candidate=ranked[0]
-      if(!candidate||candidate.distance>1.35)continue
+      if(!candidate||candidate.score>1.2)continue
       chosen.add(candidate.node);usedWheelNodes.add(candidate.node)
-      const node=candidate.node,dimensions=candidate.size
-      const axisIndex=[dimensions.x,dimensions.y,dimensions.z].indexOf(Math.min(dimensions.x,dimensions.y,dimensions.z))
-      const worldAxis=new THREE.Vector3(axisIndex===0?1:0,axisIndex===1?1:0,axisIndex===2?1:0)
-      const worldQuaternion=new THREE.Quaternion();node.getWorldQuaternion(worldQuaternion)
-      const spinAxis=worldAxis.applyQuaternion(worldQuaternion.invert()).normalize()
-      const radius=THREE.MathUtils.clamp(([dimensions.x,dimensions.y,dimensions.z].filter((_,i)=>i!==axisIndex).reduce((a,b)=>a+b,0))/4,.18,.75)
-      wheels.push({node,front:corner.front,side:corner.sideSign>0,sideSign:corner.sideSign,spinAxis,steerAxis:new THREE.Vector3(0,1,0),spinAngle:0,baseQuaternion:node.quaternion.clone(),basePosition:node.position.clone(),basePositionY:node.position.y,suspensionOffset:0,suspensionTravel:THREE.MathUtils.clamp(radius*.34*(spec.spring||1),.085,.235),radius,axisLabel:['X','Y','Z'][axisIndex],geometryValid:true,geometrySize:[dimensions.x,dimensions.y,dimensions.z].map(n=>+n.toFixed(3)),inferred:true,inferenceScore:+candidate.score.toFixed(3),inferenceDistance:+candidate.distance.toFixed(3)})
+      const node=candidate.node,dimensions=candidate.dimensions,axisIndex=candidate.axisIndex
+      const spinAxis=new THREE.Vector3(axisIndex===0?1:0,axisIndex===1?1:0,axisIndex===2?1:0)
+      const confidence=THREE.MathUtils.clamp(1-candidate.score/1.5,0,1)
+      wheels.push({node,front:corner.front,side:corner.sideSign>0,sideSign:corner.sideSign,spinAxis,steerAxis:new THREE.Vector3(0,1,0),spinAngle:0,baseQuaternion:node.quaternion.clone(),basePosition:node.position.clone(),basePositionY:node.position.y,suspensionOffset:0,suspensionTravel:THREE.MathUtils.clamp(candidate.radius*.34*(spec.spring||1),.085,.235),radius:candidate.radius,axisLabel:['X','Y','Z'][axisIndex],geometryValid:true,geometrySize:[dimensions.x,dimensions.y,dimensions.z].map(n=>+n.toFixed(3)),inferred:true,inferenceScore:+candidate.score.toFixed(3),inferenceDistance:+candidate.distance.toFixed(3),inferenceConfidence:+confidence.toFixed(2)})
     }
   }
-  model.updateMatrixWorld(true)
+    model.updateMatrixWorld(true)
   if(wheels.length===4){
     const worldPos=wheels.map(w=>{const p=new THREE.Vector3();w.node.getWorldPosition(p);return {w,p}})
     const frontZ=worldPos.filter(o=>o.w.front).reduce((v,o)=>v+o.p.z,0)/2
@@ -257,8 +260,8 @@ async function loadVehicle(spec){
   model.userData.wheelRadius=wheels.length?THREE.MathUtils.clamp(wheels.reduce((sum,w)=>sum+w.radius,0)/wheels.length,.18,.75):.36
   const expectedCorners=['FL','FR','RL','RR'],foundCorners=wheels.map(w=>(w.front?'F':'R')+(w.side?'R':'L'))
   const missingCorners=expectedCorners.filter(corner=>!foundCorners.includes(corner))
-  model.userData.wheelRigValid=wheels.length===4&&new Set(wheels.map(w=>w.node.uuid)).size===4&&missingCorners.length===0&&wheels.every(w=>w.geometryValid&&Number.isFinite(w.radius)&&w.radius>=.18&&w.radius<=.75)
-  const audit=wheels.map(w=>{const p=new THREE.Vector3();w.node.getWorldPosition(p);return {corner:(w.front?'F':'R')+(w.side?'R':'L'),node:w.node.name,axis:w.axisLabel,spinAxis:w.spinAxis.toArray().map(n=>+n.toFixed(3)),radius:+w.radius.toFixed(2),geometry:w.geometrySize,x:+p.x.toFixed(2),z:+p.z.toFixed(2),method:w.inferred?'geometry-inferred':'named',inferenceScore:w.inferenceScore??null,inferenceDistance:w.inferenceDistance??null}})
+  model.userData.wheelRigValid=wheels.length===4&&new Set(wheels.map(w=>w.node.uuid)).size===4&&missingCorners.length===0&&wheels.every(w=>w.geometryValid&&Number.isFinite(w.radius)&&w.radius>=.18&&w.radius<=.75&&w.spinAxis.lengthSq()>.98&&w.spinAxis.lengthSq()<1.02)
+  const audit=wheels.map(w=>{const p=new THREE.Vector3();w.node.getWorldPosition(p);return {corner:(w.front?'F':'R')+(w.side?'R':'L'),node:w.node.name,axis:w.axisLabel,spinAxis:w.spinAxis.toArray().map(n=>+n.toFixed(3)),radius:+w.radius.toFixed(2),geometry:w.geometrySize,x:+p.x.toFixed(2),z:+p.z.toFixed(2),method:w.inferred?'geometry-inferred':'named',inferenceScore:w.inferenceScore??null,inferenceDistance:w.inferenceDistance??null,inferenceConfidence:w.inferenceConfidence??1}})
   model.userData.wheelRigReport={asset:spec.asset,valid:model.userData.wheelRigValid,found:foundCorners,missing:missingCorners,method:wheels.map(w=>w.inferred?'geometry-inferred':'named'),wheels:audit}
   wheelAuditRegistry.set(spec.name,model.userData.wheelRigReport)
   if(!model.userData.wheelRigValid)console.warn('Wheel rig audit failed:',spec.name,model.userData.wheelRigReport)
@@ -438,25 +441,29 @@ function update(dt){
  carAnchor.position.y=roadHeight(trackZ)+(spec.ride||0)+Math.sin(distance*.42)*Math.min(.035,Math.abs(speed)/2600)
  carMesh.userData.wheels.forEach(w=>w.node.position.copy(w.basePosition))
  carMesh.updateMatrixWorld(true)
- carMesh.userData.wheels.forEach((w,i)=>{
+ const wheelTargets=carMesh.userData.wheels.map((w,i)=>{
    w.spinAngle+=speed*dt/3.6/w.radius*(w.side?-1:1)
    w.node.quaternion.copy(w.baseQuaternion)
    if(w.front)w.node.quaternion.multiply(new THREE.Quaternion().setFromAxisAngle(w.steerAxis,steer*.32))
    w.node.quaternion.multiply(new THREE.Quaternion().setFromAxisAngle(w.spinAxis,w.spinAngle))
+   carMesh.updateMatrixWorld(true)
    const wheelWorld=new THREE.Vector3();w.node.getWorldPosition(wheelWorld)
    const wheelRoadZ=wheelWorld.z-roadOffset,centerX=roadCenterX(wheelRoadZ),bank=roadBank(wheelRoadZ)
    const wheelSurfaceY=roadHeight(wheelRoadZ)+(wheelWorld.x-centerX)*Math.sin(bank)
-   const bodySurfaceY=roadHeight(trackZ)+(carAnchor.position.x-roadCenterX(trackZ))*Math.sin(roadBank(trackZ))
    const roughness=Math.sin(distance*.34+i*Math.PI/2)*Math.min(.012,Math.abs(speed)/4200)
    const axleMate=carMesh.userData.wheels.find(other=>other!==w&&other.front===w.front&&other.side!==w.side)
    const antiRoll=axleMate?(w.suspensionOffset-axleMate.suspensionOffset)*.12*(spec.roll||1):0
-   const desired=THREE.MathUtils.clamp(wheelSurfaceY-bodySurfaceY+roughness+(w.front?bodyPitch:-bodyPitch)*.35-antiRoll,-w.suspensionTravel,w.suspensionTravel)
+   const contactError=wheelSurfaceY+w.radius-wheelWorld.y+roughness+(w.front?bodyPitch:-bodyPitch)*.35-antiRoll
+   const desired=THREE.MathUtils.clamp(contactError,-w.suspensionTravel,w.suspensionTravel)
    const suspensionFrequency=THREE.MathUtils.clamp((spec.spring||1)*13,8,18)
    const suspensionDamping=THREE.MathUtils.clamp(spec.damping||1,.7,1.5)
    const contactLoad=THREE.MathUtils.clamp(1+Math.abs(lateralVelocity)*.012+Math.abs(speed)*.0007,.9,1.45)
-   const dampedTarget=THREE.MathUtils.clamp(desired*contactLoad,-w.suspensionTravel,w.suspensionTravel)
-   w.suspensionOffset=THREE.MathUtils.damp(w.suspensionOffset,dampedTarget,suspensionFrequency/suspensionDamping,dt)
+   return {w,wheelWorld,desired:THREE.MathUtils.clamp(desired*contactLoad,-w.suspensionTravel,w.suspensionTravel),frequency:suspensionFrequency/suspensionDamping}
+ })
+ wheelTargets.forEach(({w,wheelWorld,desired,frequency})=>{
+   w.suspensionOffset=THREE.MathUtils.damp(w.suspensionOffset,desired,frequency,dt)
    const targetWorld=wheelWorld.clone();targetWorld.y+=w.suspensionOffset
+   w.node.parent.updateWorldMatrix(true,false)
    w.node.parent.worldToLocal(targetWorld);w.node.position.copy(targetWorld)
  })
  const travelStep=speed*dt/3.6;distance+=Math.abs(travelStep);trackTravel+=travelStep
@@ -482,8 +489,8 @@ function cameraUpdate(dt){
  const offset=new THREE.Vector3(Math.sin(distance*.7)*shake,cameraSlip+cameraImpact*.07,0)
  const desiredCamera=target.clone().add(modes[cameraMode]).add(offset)
  camera.position.lerp(desiredCamera,1-Math.exp(-dt*(cameraMode===1?8:3.6)))
- camera.rotation.z=THREE.MathUtils.damp(camera.rotation.z,cameraRoll,4.2,dt)
- camera.lookAt(target.x+lateralVelocity*.045, cameraMode===1?carAnchor.position.y+1.35:carAnchor.position.y+1.0, lookAhead)
+ camera.lookAt(target.x+lateralVelocity*.045+Math.sign(lateralVelocity)*cameraImpact*.08, cameraMode===1?carAnchor.position.y+1.35:carAnchor.position.y+1.0, lookAhead)
+ camera.rotateZ(cameraRoll)
 }
 let last=performance.now()
 function frame(now){requestAnimationFrame(frame);const dt=Math.min((now-last)/1000,.04);last=now;update(dt);cameraUpdate(dt);renderer.render(scene,camera)}
