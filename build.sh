@@ -121,6 +121,10 @@ cp "$ROOT/vite.config.js" "$SRC/vite.config.js"
 cp "$ROOT/src/za-drive.js" "$SRC/src/za-drive.js"
 cp "$ROOT/src/za-drive.css" "$SRC/src/za-drive.css"
 
+# Fail the deployment early if wheel-rig or handling invariants regress.
+node --check "$ROOT/src/za-drive.js"
+node "$ROOT/scripts/validate-drive.mjs" "$ROOT/src/za-drive.js"
+
 # Download the seven distinct, game-ready CC BY 4.0 vehicle meshes into the app.
 # Self-host them in the deployment so gameplay does not depend on third-party CORS.
 CAR_DIR="$SRC/public/assets/cars"
