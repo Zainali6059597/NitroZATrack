@@ -254,7 +254,15 @@ async function loadVehicle(spec){
     const mean=items=>items.reduce((sum,o)=>sum+o.p.z,0)/Math.max(items.length,1)
     const trackWidth=Math.abs(right.reduce((sum,o)=>sum+o.p.x,0)/Math.max(right.length,1)-left.reduce((sum,o)=>sum+o.p.x,0)/Math.max(left.length,1))
     const wheelbaseMeasured=Math.abs(mean(front)-mean(rear))
-    model.userData.measuredWheelLayout={trackWidth:+trackWidth.toFixed(3),wheelbase:+wheelbaseMeasured.toFixed(3)}
+    const modelBounds=new THREE.Box3().setFromObject(model),modelSizeForRig=modelBounds.getSize(new THREE.Vector3())
+    const trackRatio=trackWidth/Math.max(modelSizeForRig.x,.001),wheelbaseRatio=wheelbaseMeasured/Math.max(modelSizeForRig.z,.001)
+    const radii=wheels.map(w=>w.radius),radiusMin=Math.min(...radii),radiusMax=Math.max(...radii)
+    const radiusSpread=radiusMax/Math.max(radiusMin,.001)
+    const sideOrderValid=left.length===2&&right.length===2&&left.every(o=>o.p.x<0)&&right.every(o=>o.p.x>0)
+    const axleOrderValid=front.length===2&&rear.length===2&&Math.abs(mean(front)-mean(rear))>modelSizeForRig.z*.22
+    const geometryScaleValid=trackRatio>.25&&trackRatio<.95&&wheelbaseRatio>.25&&wheelbaseRatio<.95
+    const radiusConsistencyValid=radiusSpread<1.8
+    model.userData.measuredWheelLayout={trackWidth:+trackWidth.toFixed(3),wheelbase:+wheelbaseMeasured.toFixed(3),trackRatio:+trackRatio.toFixed(3),wheelbaseRatio:+wheelbaseRatio.toFixed(3),radiusSpread:+radiusSpread.toFixed(3),sideOrderValid,axleOrderValid,geometryScaleValid,radiusConsistencyValid,valid:sideOrderValid&&axleOrderValid&&geometryScaleValid&&radiusConsistencyValid}
     for(const {w} of measured){w.basePosition.copy(w.node.position);w.basePositionY=w.node.position.y}
   }
   model.updateMatrixWorld(true)
@@ -264,10 +272,12 @@ async function loadVehicle(spec){
   model.userData.wheelRadius=wheels.length?THREE.MathUtils.clamp(wheels.reduce((sum,w)=>sum+w.radius,0)/wheels.length,.18,.75):.36
   const expectedCorners=['FL','FR','RL','RR'],foundCorners=wheels.map(w=>(w.front?'F':'R')+(w.side?'R':'L'))
   const missingCorners=expectedCorners.filter(corner=>!foundCorners.includes(corner))
-  model.userData.wheelRigValid=wheels.length===4&&new Set(wheels.map(w=>w.node.uuid)).size===4&&missingCorners.length===0&&wheels.every(w=>w.geometryValid&&Number.isFinite(w.radius)&&w.radius>=.18&&w.radius<=.75&&w.spinAxis.lengthSq()>.98&&w.spinAxis.lengthSq()<1.02)
+  const measuredLayoutValid=!!model.userData.measuredWheelLayout?.valid
+  const wheelGeometryValid=wheels.length===4&&wheels.every(w=>w.geometryValid&&Number.isFinite(w.radius)&&w.radius>=.18&&w.radius<=.75&&w.spinAxis.lengthSq()>.98&&w.spinAxis.lengthSq()<1.02)
+  model.userData.wheelRigValid=wheelGeometryValid&&new Set(wheels.map(w=>w.node.uuid)).size===4&&missingCorners.length===0&&measuredLayoutValid
   const audit=wheels.map(w=>{const p=new THREE.Vector3(),worldAxis=w.spinAxis.clone().transformDirection(w.node.matrixWorld);w.node.getWorldPosition(p);return {corner:(w.front?'F':'R')+(w.side?'R':'L'),node:w.node.name,nodeUuid:w.node.uuid,parent:w.node.parent?.name||null,axis:w.axisLabel,spinAxis:w.spinAxis.toArray().map(n=>+n.toFixed(3)),worldSpinAxis:worldAxis.toArray().map(n=>+n.toFixed(3)),radius:+w.radius.toFixed(3),geometry:w.geometrySize,geometryValid:w.geometryValid,axisUnitLength:+w.spinAxis.length().toFixed(4),suspensionTravel:+w.suspensionTravel.toFixed(3),x:+p.x.toFixed(3),y:+p.y.toFixed(3),z:+p.z.toFixed(3),method:w.inferred?'geometry-inferred':'named',inferenceScore:w.inferenceScore??null,inferenceDistance:w.inferenceDistance??null,inferenceConfidence:w.inferenceConfidence??1}})
   const modelSize=new THREE.Box3().setFromObject(model).getSize(new THREE.Vector3())
-  model.userData.wheelRigReport={asset:spec.asset,status:'loaded',error:null,valid:model.userData.wheelRigValid,modelScale:model.scale.toArray().map(n=>+n.toFixed(4)),modelSize:modelSize.toArray().map(n=>+n.toFixed(3)),found:foundCorners,missing:missingCorners,method:wheels.map(w=>w.inferred?'geometry-inferred':'named'),wheels:audit,measuredWheelLayout:model.userData.measuredWheelLayout||null}
+  model.userData.wheelRigReport={asset:spec.asset,status:'loaded',error:null,valid:model.userData.wheelRigValid,geometryValid:wheelGeometryValid,layoutValid:measuredLayoutValid,modelScale:model.scale.toArray().map(n=>+n.toFixed(4)),modelSize:modelSize.toArray().map(n=>+n.toFixed(3)),found:foundCorners,missing:missingCorners,method:wheels.map(w=>w.inferred?'geometry-inferred':'named'),wheels:audit,measuredWheelLayout:model.userData.measuredWheelLayout||null}
   wheelAuditRegistry.set(spec.name,{...model.userData.wheelRigReport,status:'success',error:null})
   if(!model.userData.wheelRigValid)console.warn('Wheel rig audit failed:',spec.name,model.userData.wheelRigReport)
   else console.info('Wheel rig audit passed:',spec.name,model.userData.wheelRigReport)
@@ -477,14 +487,16 @@ function update(dt){
    w.node.parent.updateWorldMatrix(true,false)
    w.node.parent.worldToLocal(targetWorld);w.node.position.copy(targetWorld)
    const travelRatio=w.suspensionOffset/Math.max(w.suspensionTravel,.001)
-   const grounded=Math.abs(rawContactError)<=w.suspensionTravel*1.08
-   const state={corner:(w.front?'F':'R')+(w.side?'R':'L'),grounded,contactError:+rawContactError.toFixed(4),travel:+w.suspensionOffset.toFixed(4),travelRatio:+travelRatio.toFixed(3),travelLimit:w.suspensionTravel,velocity:+w.suspensionVelocity.toFixed(3),load:+contactLoad.toFixed(3),state:!grounded?'AIRBORNE':travelRatio>.68?'COMPRESSED':travelRatio<-.68?'DROOP':w.suspensionVelocity<-.22?'REBOUND':w.suspensionVelocity>.22?'COMPRESSION':'SETTLED'}
+   const contactResidual=rawContactError-w.suspensionOffset
+   const contactTolerance=Math.max(.035,w.radius*.12)
+   const grounded=Math.abs(contactResidual)<=contactTolerance
+   const state={corner:(w.front?'F':'R')+(w.side?'R':'L'),grounded,contactError:+rawContactError.toFixed(4),contactResidual:+contactResidual.toFixed(4),contactTolerance:+contactTolerance.toFixed(4),travel:+w.suspensionOffset.toFixed(4),travelRatio:+travelRatio.toFixed(3),travelLimit:w.suspensionTravel,velocity:+w.suspensionVelocity.toFixed(3),load:+contactLoad.toFixed(3),state:!grounded?'AIRBORNE':travelRatio>.68?'COMPRESSED':travelRatio<-.68?'DROOP':w.suspensionVelocity<-.22?'REBOUND':w.suspensionVelocity>.22?'COMPRESSION':'SETTLED'}
    contactFrame.push(state)
  })
  wheelContactTelemetry.updatedAt=performance.now()
  wheelContactTelemetry.wheels=contactFrame
- wheelContactTelemetry.summary={grounded:contactFrame.filter(w=>w.grounded).length,airborne:contactFrame.filter(w=>!w.grounded).length,compressed:contactFrame.filter(w=>w.state==='COMPRESSED').length,rebounding:contactFrame.filter(w=>w.state==='REBOUND').length}
- contactTelemetryOutput.textContent='CONTACT · '+wheelContactTelemetry.summary.grounded+'/4 GROUNDED · '+wheelContactTelemetry.summary.airborne+' AIRBORNE · '+wheelContactTelemetry.summary.compressed+' COMPRESSED · '+wheelContactTelemetry.summary.rebounding+' REBOUND\\n'+contactFrame.map(w=>w.corner+' '+w.state+' · travel '+w.travelRatio+' · load '+w.load).join('  |  ')
+ wheelContactTelemetry.summary={grounded:contactFrame.filter(w=>w.grounded).length,airborne:contactFrame.filter(w=>!w.grounded).length,compressed:contactFrame.filter(w=>w.state==='COMPRESSED').length,rebounding:contactFrame.filter(w=>w.state==='REBOUND').length,meanLoad:+(contactFrame.reduce((sum,w)=>sum+w.load,0)/Math.max(contactFrame.length,1)).toFixed(3),maxAbsTravelRatio:+Math.max(0,...contactFrame.map(w=>Math.abs(w.travelRatio))).toFixed(3),maxContactResidual:+Math.max(0,...contactFrame.map(w=>Math.abs(w.contactResidual))).toFixed(4)}
+ contactTelemetryOutput.textContent='CONTACT · '+wheelContactTelemetry.summary.grounded+'/4 GROUNDED · '+wheelContactTelemetry.summary.airborne+' AIRBORNE · '+wheelContactTelemetry.summary.compressed+' COMPRESSED · '+wheelContactTelemetry.summary.rebounding+' REBOUND\\n'+contactFrame.map(w=>w.corner+' '+w.state+' · residual '+w.contactResidual+' · travel '+w.travelRatio+' · load '+w.load).join('  |  ')
  const travelStep=speed*dt/3.6;distance+=Math.abs(travelStep);trackTravel+=travelStep
  dashes.forEach(d=>{d.position.z+=travelStep;if(d.position.z>12)d.position.z-=1800;if(d.position.z< -1800)d.position.z+=1800;const localZ=d.position.z-roadOffset;d.position.x=roadCenterX(localZ);d.position.y=roadHeight(localZ)+.035;d.rotation.y=Math.atan2(roadCenterX(localZ+1)-roadCenterX(localZ-1),2);d.rotation.z=roadBank(localZ)})
  roadside.forEach(p=>{p.position.z+=travelStep;if(p.position.z>20)p.position.z-=1800;if(p.position.z< -1800)p.position.z+=1800;const localZ=p.position.z-roadOffset;p.position.x=roadCenterX(localZ)+p.userData.side*9.5;p.position.y=roadHeight(localZ)})
