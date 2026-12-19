@@ -36,7 +36,7 @@ const roadHeight=z=>.65*Math.sin(z*Math.PI*2/1800)+.22*Math.sin(z*Math.PI*4/1800
 const ground=new THREE.Mesh(new THREE.PlaneGeometry(1900,2100),grassMat);ground.rotation.x=-Math.PI/2;ground.position.set(0,-.2,-820);ground.receiveShadow=true;scene.add(ground)
 const roadGroup=new THREE.Group();scene.add(roadGroup)
 const roadVertices=[],roadIndices=[],edgePoints=[[],[]]
-const roadSteps=420,roadStart=24,roadEnd=-1800,roadWidth=15
+const roadSteps=600,roadStart=24,roadEnd=-1800,roadWidth=15
 for(let i=0;i<=roadSteps;i++){
   const z=roadStart+(roadEnd-roadStart)*i/roadSteps,x=roadCenterX(z),y=roadHeight(z)
   roadVertices.push(x-roadWidth/2,y,z,x+roadWidth/2,y,z)
@@ -69,13 +69,15 @@ for(let z=-20;z>-1780;z-=18){
 }
 const mountainMat=[mat(0x52636c,1),mat(0x65746d,1),mat(0x46575d,1)]
 const mountainGroup=new THREE.Group();scene.add(mountainGroup)
-for(let i=0;i<90;i++){
+for(let i=0;i<110;i++){
   const side=i%2?1:-1, z=-35-(i*37)%1660, x=side*(34+(i*29)%110), h=18+(i*17)%76, r=18+(i*11)%43
-  const m=new THREE.Mesh(new THREE.ConeGeometry(r,h,5+(i%3)),mountainMat[i%3]);m.position.set(x,h/2-1,z);m.rotation.y=(i%7)*.3;m.castShadow=true;mountainGroup.add(m)
+  const m=new THREE.Mesh(new THREE.ConeGeometry(r,h,6+(i%3)),mountainMat[i%3]);m.position.set(x,h/2-1,z);m.rotation.y=(i%7)*.3;m.castShadow=true;mountainGroup.add(m)
+  if(h>58){const cap=new THREE.Mesh(new THREE.ConeGeometry(r*.32,h*.18,6),snowMat);cap.position.set(x,h*.91-1,z);cap.rotation.y=m.rotation.y;mountainGroup.add(cap)}
 }
 // Low-poly alpine pines and roadside rock formations add depth without heavy assets.
 const sceneryGroup=new THREE.Group();scene.add(sceneryGroup)
 const pineTrunk=mat(0x493b30,.98),pineDark=mat(0x203b35,1),pineLight=mat(0x345247,1),rockMat=mat(0x626b70,1)
+const cliffMat=mat(0x3d4b50,1),snowMat=mat(0xcbd4d7,.95)
 const trunkGeo=new THREE.CylinderGeometry(.16,.23,1.8,6)
 const pineGeoA=new THREE.ConeGeometry(1.55,3.4,6),pineGeoB=new THREE.ConeGeometry(1.18,2.8,6),pineGeoC=new THREE.ConeGeometry(.82,2.2,6)
 const rockGeo=new THREE.IcosahedronGeometry(1,0)
@@ -139,7 +141,7 @@ async function loadVehicle(spec){
   const wheels=[]
   for(const [name,front] of [['Wheel_FL',true],['Wheel_FR',true],['Wheel_RL',false],['Wheel_RR',false]]){
     const node=model.getObjectByName(name)
-    if(node){node.rotation.order='YXZ';wheels.push({node,front,baseY:node.rotation.y,side:name.endsWith('FR')||name.endsWith('RR')})}
+    if(node){node.rotation.order='YXZ';wheels.push({node,front,baseY:node.rotation.y,basePositionY:node.position.y,side:name.endsWith('FR')||name.endsWith('RR')})}
   }
   model.updateMatrixWorld(true)
   const wheelRadii=wheels.map(w=>{const b=new THREE.Box3().setFromObject(w.node),s=b.getSize(new THREE.Vector3());return Math.max(s.y,s.z)*.5}).filter(r=>Number.isFinite(r)&&r>.08)
@@ -149,6 +151,7 @@ async function loadVehicle(spec){
   if(wheels.length!==4) console.warn('Expected four wheel nodes for',spec.name,'found',wheels.length)
   return model
 }
+const carAnchor=new THREE.Group();scene.add(carAnchor)
 const showroom=new THREE.Group();scene.add(showroom)
 const showroomBase=new THREE.Mesh(new THREE.CylinderGeometry(5.2,5.2,.34,64),new THREE.MeshStandardMaterial({color:0x151d28,metalness:.72,roughness:.32}))
 showroomBase.position.y=-.15;showroomBase.receiveShadow=true;showroom.add(showroomBase)
@@ -162,7 +165,6 @@ const showroomRed=new THREE.PointLight(0xe33b4b,17,14,2);showroomRed.position.se
 const showroomWorld=[ground,roadGroup,mountainGroup,sceneryGroup,dashGroup,roadsideGroup]
 function setShowroom(active){showroom.visible=active;showroomWorld.forEach(o=>o.visible=!active);scene.background.set(active?0x090d14:0x9db4c8);scene.fog.color.set(active?0x090d14:0x9db4c8);scene.fog.near=active?35:100;scene.fog.far=active?100:520}
 setShowroom(true)
-const carAnchor=new THREE.Group();scene.add(carAnchor)
 let selected=0,carMesh=null,driving=false,paused=false,speed=0,positionX=0,lateralVelocity=0,steer=0,distance=0,trackTravel=0,cameraMode=0,boostCharge=100,offroad=false,driftAmount=0
 const PAINTS=[{name:'Arctic Silver',hex:0xcbd2db},{name:'Racing Red',hex:0xd92d3d},{name:'Electric Blue',hex:0x1768d5},{name:'Graphite',hex:0x252a32},{name:'Pearl White',hex:0xf0eee8},{name:'Lime',hex:0xb5d334}]
 const paintByCar=new Map()
@@ -293,11 +295,13 @@ function update(dt){
  sceneryGroup.position.z=roadOffset
  ground.position.z=roadOffset-820
  carAnchor.position.x=roadCenterX(trackZ)+positionX
- carAnchor.position.y=roadHeight(trackZ)+Math.sin(distance*.14)*.018*(speed/100)
+ carAnchor.position.y=roadHeight(trackZ)
  const curveHeading=-Math.atan2(roadCenterX(trackZ-1)-roadCenterX(trackZ+1),2)
  carAnchor.rotation.y=curveHeading-steer*.065*speedFactor
  carAnchor.rotation.z=THREE.MathUtils.damp(carAnchor.rotation.z,-steer*.035*speedFactor-Math.sign(lateralVelocity)*Math.min(.085,Math.abs(lateralVelocity)*.018),5,dt)
- carMesh.userData.wheels.forEach(w=>{const roll=speed*dt/3.6/carMesh.userData.wheelRadius;w.node.rotation.x+=(w.side?-roll:roll);if(w.front)w.node.rotation.y=w.baseY+steer*.32})
+ const suspensionTravel=Math.sin(distance*.42)*Math.min(.045,Math.abs(speed)/2200)+Math.sin(distance*.13)*Math.min(.025,Math.abs(lateralVelocity)*.025)
+ carAnchor.position.y=roadHeight(trackZ)+suspensionTravel
+ carMesh.userData.wheels.forEach((w,i)=>{const roll=speed*dt/3.6/carMesh.userData.wheelRadius;w.node.rotation.x+=(w.side?-roll:roll);if(w.front)w.node.rotation.y=w.baseY+steer*.32;w.node.position.y=w.basePositionY+Math.sin(distance*.42+i*.8)*Math.min(.018,Math.abs(speed)/5000)})
  const travelStep=speed*dt/3.6;distance+=Math.abs(travelStep);trackTravel+=travelStep
  dashes.forEach(d=>{d.position.z+=travelStep;if(d.position.z>12)d.position.z-=1800;if(d.position.z< -1800)d.position.z+=1800;const localZ=d.position.z-roadOffset;d.position.x=roadCenterX(localZ);d.position.y=roadHeight(localZ)+.035;d.rotation.y=Math.atan2(roadCenterX(localZ+1)-roadCenterX(localZ-1),2)})
  roadside.forEach(p=>{p.position.z+=travelStep;if(p.position.z>20)p.position.z-=1800;if(p.position.z< -1800)p.position.z+=1800;const localZ=p.position.z-roadOffset;p.position.x=roadCenterX(localZ)+p.userData.side*9.5;p.position.y=roadHeight(localZ)})
