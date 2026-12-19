@@ -121,6 +121,31 @@ cp "$ROOT/vite.config.js" "$SRC/vite.config.js"
 cp "$ROOT/src/za-drive.js" "$SRC/src/za-drive.js"
 cp "$ROOT/src/za-drive.css" "$SRC/src/za-drive.css"
 
+# Download the seven distinct, game-ready CC BY 4.0 vehicle meshes into the app.
+# Self-host them in the deployment so gameplay does not depend on third-party CORS.
+CAR_DIR="$SRC/public/assets/cars"
+mkdir -p "$CAR_DIR"
+curl -fL --retry 3 "https://models.vinish.dev/realistic-cars/rear-engine-sports-coupe.glb" -o "$CAR_DIR/rear-engine-sports-coupe.glb"
+curl -fL --retry 3 "https://models.vinish.dev/realistic-cars/mid-engine-supercar.glb" -o "$CAR_DIR/mid-engine-supercar.glb"
+curl -fL --retry 3 "https://vinish-models.pages.dev/sports-cars/hypercar.glb" -o "$CAR_DIR/hypercar.glb"
+curl -fL --retry 3 "https://vinish-models.pages.dev/sports-cars/track-day-coupe.glb" -o "$CAR_DIR/track-day-coupe.glb"
+curl -fL --retry 3 "https://models.vinish.dev/realistic-cars/boxy-off-roader.glb" -o "$CAR_DIR/boxy-off-roader.glb"
+curl -fL --retry 3 "https://models.vinish.dev/realistic-cars/grand-tourer.glb" -o "$CAR_DIR/grand-tourer.glb"
+curl -fL --retry 3 "https://vinish-models.pages.dev/offroad-4x4s/ranger-4x4.glb" -o "$CAR_DIR/ranger-4x4.glb"
+cat > "$CAR_DIR/CREDITS.txt" <<'EOF'
+Vehicle models by vinish.dev — https://vinish.dev/free-3d-models/
+Licensed under Creative Commons Attribution 4.0 (CC BY 4.0).
+Included models:
+- Rear-Engine Sports Coupe
+- Mid-Engine Supercar
+- Hypercar
+- Track Day Coupe
+- Boxy Off-Roader
+- Grand Tourer
+- Ranger 4x4
+Models are original unbranded designs, not replicas of named manufacturers.
+EOF
+
 npm --prefix "$SRC" ci --no-audit --no-fund
 npm --prefix "$SRC" run build
 mkdir -p "$ROOT/dist"
