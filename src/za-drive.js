@@ -138,11 +138,11 @@ async function loadVehicle(spec){
 }
 const showroom=new THREE.Group();scene.add(showroom)
 const showroomBase=new THREE.Mesh(new THREE.CylinderGeometry(5.2,5.2,.34,64),new THREE.MeshStandardMaterial({color:0x151d28,metalness:.72,roughness:.32}))
-showroomBase.position.y=-.42;showroomBase.receiveShadow=true;showroom.add(showroomBase)
+showroomBase.position.y=-.15;showroomBase.receiveShadow=true;showroom.add(showroomBase)
 const showroomRing=new THREE.Mesh(new THREE.TorusGeometry(4.85,.045,10,96),new THREE.MeshStandardMaterial({color:0xe33b4b,emissive:0x6c101b,metalness:.65,roughness:.28}))
-showroomRing.rotation.x=Math.PI/2;showroomRing.position.y=-.22;showroom.add(showroomRing)
+showroomRing.rotation.x=Math.PI/2;showroomRing.position.y=.04;showroom.add(showroomRing)
 const showroomHalo=new THREE.Mesh(new THREE.TorusGeometry(5.25,.018,8,96),new THREE.MeshStandardMaterial({color:0x5c8fbb,emissive:0x18334d,metalness:.5,roughness:.3}))
-showroomHalo.rotation.x=Math.PI/2;showroomHalo.position.y=-.24;showroom.add(showroomHalo)
+showroomHalo.rotation.x=Math.PI/2;showroomHalo.position.y=.02;showroom.add(showroomHalo)
 const showroomWorld=[ground,roadGroup,mountainGroup,sceneryGroup,dashGroup,roadsideGroup]
 function setShowroom(active){showroom.visible=active;showroomWorld.forEach(o=>o.visible=!active);scene.background.set(active?0x090d14:0x9db4c8);scene.fog.color.set(active?0x090d14:0x9db4c8);scene.fog.near=active?35:100;scene.fog.far=active?100:520}
 setShowroom(true)
