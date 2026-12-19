@@ -1,19 +1,21 @@
 # Z.A Racing
 
-**Private Mountain Drive** — the first Z.A Racing web build.
+**Private Mountain Drive** — an original Z.A Racing driving prototype built alongside an open-source driving foundation.
 
-This repository contains the Z.A Racing build wrapper and its original brand layer. The driving simulation, route environment, vehicle systems and supporting assets are currently built on the open-source [STRADA project](https://github.com/Leonxlnx/Strada), which is distributed under the MIT License.
+## Original Z.A drive page
+
+The project now includes a separate Z.A-authored Three.js driving page with:
+- A straight multi-lane road and a looping roadside environment
+- Seven selectable vehicle profiles: Porsche 911 Carrera S, Lamborghini Revuelto, McLaren 720S, Porsche 911 GT3 RS, Land Rover Defender, Mercedes-AMG GT and Mercedes-Benz G-Wagon
+- Basic acceleration, braking, steering, speed display and three camera positions
+- Keyboard, touch and standard gamepad input
+
+The first-pass vehicle meshes are procedural visual prototypes, not licensed manufacturer 3D models. Vehicle names are used to identify the requested profiles; production-quality model assets and per-car tuned physics remain future integration work.
+
+## STRADA foundation
+
+The original route simulation remains available as a separate foundation. Its driving simulation, route environment, vehicle systems and supporting assets are based on [STRADA](https://github.com/Leonxlnx/Strada), distributed under the MIT License. Its licence and third-party notices are retained in the deployed output.
 
 ## Build
 
-Run `npm run build`. The build script fetches the upstream STRADA source, applies the Z.A Racing identity layer, builds the Vite app, and places the deployable output in `dist/`.
-
-The upstream MIT licence and third-party notices are copied into the deployment output. Those notices must remain with redistributed builds.
-
-## Current scope
-
-- Z.A Racing identity and loading screen
-- Private mountain-drive experience based on the STRADA foundation
-- Existing vehicle, road, camera, audio, settings and driving systems retained while Z.A Racing-specific features are developed
-
-This is an early foundation build, not a claim that all planned Z.A Racing custom features are complete.
+Run `npm run build`. The build wrapper fetches a pinned upstream STRADA revision, applies the Z.A brand layer, adds the original Z.A drive page and builds both pages with Vite.
