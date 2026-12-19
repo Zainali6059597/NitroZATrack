@@ -26,6 +26,9 @@ const required = [
   ['runtime wheel geometry report', 'model.userData.wheelRigReport={asset:spec.asset'],
   ['geometry-inferred wheel fallback', 'If the GLB has no useful wheel names'],
   ['runtime inference report', "w.inferred?'geometry-inferred':'named'"],
+  ['seven-model runtime audit registry', 'window.__ZA_WHEEL_AUDIT__=wheelAuditRegistry'],
+  ['suspension dynamic contact load', 'const contactLoad=THREE.MathUtils.clamp(1+Math.abs(lateralVelocity)*.012'],
+  ['barrier impact energy feedback', 'const lateralImpact=Math.abs(lateralVelocity)*contact'],
   ['missing-corner diagnostics', 'missingCorners=expectedCorners.filter'],
   ['geometry-derived suspension travel', 'THREE.MathUtils.clamp((radius*.28+(spec.ride||0)*.16)'],
   ['anti-roll suspension coupling', 'const antiRoll=axleMate?'],
@@ -34,6 +37,8 @@ const required = [
 const missing = required.filter(([, token]) => !source.includes(token)).map(([label]) => label)
 const assets = [...source.matchAll(/asset:'\.\/assets\/cars\/([^']+\.glb)'/g)].map(match => match[1])
 if (assets.length !== 7) missing.push(`seven vehicle asset profiles (found ${assets.length})`)
+const wheelAuditCount = (source.match(/wheelAuditRegistry\\.set\\(spec\\.name,model\\.userData\\.wheelRigReport\\)/g)||[]).length
+if (wheelAuditCount !== 1) missing.push('per-vehicle runtime audit registry write')
 if (source.includes('w.node.rotation.x+=roll')) missing.push('legacy fixed-X wheel rotation removed')
 if (missing.length) {
   console.error('ZA Racing validation FAILED:')
