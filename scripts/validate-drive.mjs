@@ -15,7 +15,12 @@ const required = [
   ['bounded suspension travel', 'w.suspensionOffset=THREE.MathUtils.damp'],
   ['road-edge recovery force', 'edgeDepth=Math.max(0,Math.abs(positionX)-6.1)'],
   ['progressive off-road speed cap', 'offroadBlend>.5?Math.min'],
-  ['vehicle-specific off-road grip', 'THREE.MathUtils.lerp(1,.48*(spec.offroad||1),offroadBlend)']
+  ['vehicle-specific off-road grip', 'THREE.MathUtils.lerp(1,.48*(spec.offroad||1),offroadBlend)'],
+  ['vehicle-specific spring and damping', 'suspensionFrequency/suspensionDamping'],
+  ['progressive road-edge impact', 'cameraImpact=Math.max(cameraImpact,contact'],
+  ['speed-sensitive camera look-ahead', 'const lookAhead=cameraMode===1? -42'],
+  ['cornering camera roll', 'cameraRoll=THREE.MathUtils.damp'],
+  ['finite geometry-backed wheel rig', 'wheels.every(w=>Number.isFinite(w.radius)']
 ]
 const missing = required.filter(([, token]) => !source.includes(token)).map(([label]) => label)
 const assets = [...source.matchAll(/asset:'\.\/assets\/cars\/([^']+\.glb)'/g)].map(match => match[1])
