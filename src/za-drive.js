@@ -193,6 +193,7 @@ async function loadVehicle(spec){
       const targetWorld=new THREE.Vector3(w.sideSign*spec.stance*.5,p.y,(w.front?frontSign:-frontSign)*spec.wheelbase*.5)
       w.node.parent.worldToLocal(targetWorld)
       w.node.position.copy(targetWorld)
+      w.basePosition.copy(targetWorld)
       w.basePositionY=w.node.position.y
     }
     model.updateMatrixWorld(true)
