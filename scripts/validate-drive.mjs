@@ -66,7 +66,12 @@ const required = [
   ['missing-corner diagnostics', 'missingCorners=expectedCorners.filter'],
   ['geometry-derived suspension travel', 'THREE.MathUtils.clamp((radius*.28+(spec.ride||0)*.16)'],
   ['anti-roll suspension coupling', 'const antiRoll=axleMate?'],
-  ['reverse-aware collision impulse', 'speed-=Math.sign(speed||1)*(2.5+contact*12+lateralImpact*.22)*dt']
+  ['reverse-aware collision impulse', 'speed-=Math.sign(speed||1)*(2.5+contact*12+lateralImpact*.22)*dt'],
+  ['per-wheel geometry validity diagnostics', 'geometryValid:w.geometryValid'],
+  ['per-wheel unit axis diagnostics', 'axisUnitLength:+w.spinAxis.length().toFixed(4)'],
+  ['per-wheel suspension travel diagnostics', 'suspensionTravel:+w.suspensionTravel.toFixed(3)'],
+  ['high-speed steering stability reduction', 'highSpeedSteerScale=THREE.MathUtils.lerp(1,.72'],
+  ['speed-sensitive tyre load reduction', 'Math.max(0,Math.abs(speed)-150)*.00045']
 ]
 const missing = required.filter(([, token]) => !source.includes(token)).map(([label]) => label)
 const assets = [...source.matchAll(/asset:'\.\/assets\/cars\/([^']+\.glb)'/g)].map(match => match[1])
