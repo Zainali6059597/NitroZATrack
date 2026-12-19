@@ -2,13 +2,13 @@ import * as THREE from 'three'
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js'
 
 const CARS = [
-  {name:'911 CARRERA S',brand:'PORSCHE',model:'CARRERA S',class:'SPORTS COUPE',power:443,top:308,accel:12.8,mass:1.0,color:0xcbd2db,shape:'coupe',asset:'https://vinish-models.pages.dev/sports-cars/mid-engine-sports-coupe.glb'},
-  {name:'REVUELTO',brand:'LAMBORGHINI',model:'REVUELTO',class:'HYBRID SUPERSPORT',power:1001,top:350,accel:17.2,mass:.94,color:0xe8b52e,shape:'wedge',asset:'https://vinish-models.pages.dev/supercars/wedge-supercar.glb'},
-  {name:'720S',brand:'MCLAREN',model:'720S',class:'SUPERCAR',power:710,top:341,accel:16.2,mass:.92,color:0xb8c6d3,shape:'wedge',asset:'https://vinish-models.pages.dev/supercars/electric-hypercar.glb'},
-  {name:'911 GT3 RS',brand:'PORSCHE',model:'GT3 RS',class:'TRACK WEAPON',power:518,top:296,accel:13.4,mass:.98,color:0xd9dce1,shape:'track',asset:'https://vinish-models.pages.dev/supercars/gt-race-supercar.glb'},
-  {name:'DEFENDER',brand:'LAND ROVER',model:'DEFENDER 110',class:'PERFORMANCE SUV',power:395,top:210,accel:7.2,mass:1.28,color:0x6d8276,shape:'suv',asset:'https://vinish-models.pages.dev/supercars/super-suv.glb'},
-  {name:'AMG GT',brand:'MERCEDES-AMG',model:'GT 63',class:'GRAND TOURER',power:577,top:315,accel:10.8,mass:1.12,color:0x202a38,shape:'gt',asset:'https://vinish-models.pages.dev/supercars/v12-grand-tourer.glb'},
-  {name:'G-WAGON',brand:'MERCEDES-BENZ',model:'G 63',class:'LUXURY 4X4',power:577,top:240,accel:8.2,mass:1.42,color:0x7b1f2a,shape:'box',asset:'https://vinish-models.pages.dev/supercars/super-suv.glb'}
+  {name:'911 CARRERA S',brand:'PORSCHE',model:'CARRERA S',class:'SPORTS COUPE',power:443,top:308,accel:12.8,mass:1.0,color:0xcbd2db,asset:'./assets/cars/rear-engine-sports-coupe.glb'},
+  {name:'REVUELTO',brand:'LAMBORGHINI',model:'REVUELTO',class:'HYBRID SUPERSPORT',power:1001,top:350,accel:17.2,mass:.94,color:0xe8b52e,asset:'./assets/cars/mid-engine-supercar.glb'},
+  {name:'720S',brand:'MCLAREN',model:'720S',class:'SUPERCAR',power:710,top:341,accel:16.2,mass:.92,color:0xb8c6d3,asset:'./assets/cars/hypercar.glb'},
+  {name:'911 GT3 RS',brand:'PORSCHE',model:'GT3 RS',class:'TRACK WEAPON',power:518,top:296,accel:13.4,mass:.98,color:0xd9dce1,asset:'./assets/cars/track-day-coupe.glb'},
+  {name:'DEFENDER',brand:'LAND ROVER',model:'DEFENDER 110',class:'PERFORMANCE SUV',power:395,top:210,accel:7.2,mass:1.28,color:0x6d8276,asset:'./assets/cars/boxy-off-roader.glb'},
+  {name:'AMG GT',brand:'MERCEDES-AMG',model:'GT 63',class:'GRAND TOURER',power:577,top:315,accel:10.8,mass:1.12,color:0x202a38,asset:'./assets/cars/grand-tourer.glb'},
+  {name:'G-WAGON',brand:'MERCEDES-BENZ',model:'G 63',class:'LUXURY 4X4',power:577,top:240,accel:8.2,mass:1.42,color:0x7b1f2a,asset:'./assets/cars/ranger-4x4.glb'}
 ]
 const $=id=>document.getElementById(id)
 const scene=new THREE.Scene()
@@ -113,15 +113,21 @@ async function loadVehicle(spec){
     node.castShadow=true;node.receiveShadow=true
     if(node.material){node.material=node.material.clone();node.material.envMapIntensity=1}
   })
-  const bounds=new THREE.Box3().setFromObject(model),size=bounds.getSize(new THREE.Vector3()),center=bounds.getCenter(new THREE.Vector3())
+  const bounds=new THREE.Box3().setFromObject(model)
+  const size=bounds.getSize(new THREE.Vector3())
+  const center=bounds.getCenter(new THREE.Vector3())
   const scale=4.55/Math.max(size.z,.001)
   model.scale.setScalar(scale)
   model.position.set(-center.x*scale,-bounds.min.y*scale,-center.z*scale)
-  model.userData.wheels=[]
-  model.traverse(node=>{
-    const n=node.name.toLowerCase()
-    if(n.includes('wheel_')||n==='wheel'||n.startsWith('wheel')) model.userData.wheels.push({node,front:n.includes('_f')||n.includes('front')})
-  })
+  model.rotation.y=Math.PI
+  const wheels=[]
+  for(const [name,front] of [['Wheel_FL',true],['Wheel_FR',true],['Wheel_RL',false],['Wheel_RR',false]]){
+    const node=model.getObjectByName(name)
+    if(node){node.rotation.order='YXZ';wheels.push({node,front,baseY:node.rotation.y,side:name.endsWith('FR')||name.endsWith('RR')})}
+  }
+  model.userData.wheels=wheels
+  model.userData.wheelRadius=.36
+  if(wheels.length!==4) console.warn('Expected four wheel nodes for',spec.name,'found',wheels.length)
   return model
 }
 const carAnchor=new THREE.Group();scene.add(carAnchor)
@@ -187,7 +193,7 @@ function update(dt){
  const curveHeading=-Math.atan2(roadCenterX(trackZ-1)-roadCenterX(trackZ+1),2)
  carAnchor.rotation.y=curveHeading-steer*.065*speedFactor
  carAnchor.rotation.z=-steer*.035*speedFactor
- carMesh.userData.wheels.forEach(w=>{w.rotation.x-=speed*dt*1.65;if(w.userData.front)w.rotation.y=steer*.32})
+ carMesh.userData.wheels.forEach(w=>{const roll=speed*dt/3.6/carMesh.userData.wheelRadius;w.node.rotation.x+=(w.side?-roll:roll);if(w.front)w.node.rotation.y=w.baseY+steer*.32})
  distance+=speed*dt/3.6
  dashes.forEach(d=>{d.position.z+=speed*dt/3.6;if(d.position.z>12)d.position.z-=1800;const trackZ=d.position.z-roadOffset;d.position.x=roadCenterX(trackZ);d.position.y=roadHeight(trackZ)+.035;d.rotation.y=Math.atan2(roadCenterX(trackZ+1)-roadCenterX(trackZ-1),2)})
  roadside.forEach(p=>{p.position.z+=speed*dt/3.6;if(p.position.z>20)p.position.z-=1800;const trackZ=p.position.z-roadOffset;p.position.x=roadCenterX(trackZ)+p.userData.side*9.5;p.position.y=roadHeight(trackZ)})
