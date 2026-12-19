@@ -27,8 +27,8 @@ const sun=new THREE.DirectionalLight(0xffe4c2,3.1);sun.position.set(-65,100,35);
 const mat=(color,roughness=.7,metalness=0)=>new THREE.MeshStandardMaterial({color,roughness,metalness})
 const roadMat=mat(0x252a31,.95), lineMat=mat(0xe9edf0,.6), grassMat=mat(0x465c4a,1), barrierMat=mat(0x87919a,.72,.45)
 // A continuous ribbon road follows a broad S-curve through the mountain pass.
-const roadCenterX=z=>22*Math.sin(z/235)+7*Math.sin(z/91)
-const roadHeight=z=>.65*Math.sin(z/190)+.22*Math.sin(z/57)
+const roadCenterX=z=>22*Math.sin(z*Math.PI*2/1800)+7*Math.sin(z*Math.PI*4/1800)
+const roadHeight=z=>.65*Math.sin(z*Math.PI*2/1800)+.22*Math.sin(z*Math.PI*4/1800)
 const ground=new THREE.Mesh(new THREE.PlaneGeometry(1900,2100),grassMat);ground.rotation.x=-Math.PI/2;ground.position.set(0,-.2,-820);ground.receiveShadow=true;scene.add(ground)
 const roadGroup=new THREE.Group();scene.add(roadGroup)
 const roadVertices=[],roadIndices=[],edgePoints=[[],[]]
@@ -151,6 +151,7 @@ function update(dt){
  positionX=THREE.MathUtils.clamp(positionX,-7.1,7.1)
  const roadOffset=distance%1800,trackZ=-roadOffset
  roadGroup.position.z=roadOffset
+ ground.position.z=roadOffset-820
  carAnchor.position.x=roadCenterX(trackZ)+positionX
  carAnchor.position.y=roadHeight(trackZ)+Math.sin(distance*.14)*.018*(speed/100)
  const curveHeading=-Math.atan2(roadCenterX(trackZ-1)-roadCenterX(trackZ+1),2)
