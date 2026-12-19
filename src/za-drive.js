@@ -190,6 +190,41 @@ async function loadVehicle(spec){
       radius:THREE.MathUtils.clamp(radius,.18,.75),axisLabel:['X','Y','Z'][axisIndex],geometryValid:hasWheelGeometry,geometrySize:dims.map(value=>+value.toFixed(3))
     })
   }
+  // If the GLB has no useful wheel names, infer candidates from wheel-like mesh bounds and chassis-relative positions.
+  if(wheels.length<4){
+    model.updateMatrixWorld(true)
+    const candidates=[]
+    model.traverse(node=>{
+      if(!node.isMesh||!node.geometry||usedWheelNodes.has(node))return
+      if(!node.geometry.boundingBox)node.geometry.computeBoundingBox()
+      if(!node.geometry.boundingBox)return
+      const box=node.geometry.boundingBox.clone().applyMatrix4(node.matrixWorld)
+      const size=box.getSize(new THREE.Vector3()),center=box.getCenter(new THREE.Vector3())
+      const dims=[size.x,size.y,size.z].sort((a,b)=>b-a)
+      const roundness=dims[1]/Math.max(dims[0],.001),thinness=dims[2]/Math.max(dims[0],.001)
+      if(roundness<.55||thinness>.82||center.y>size.y*.9)return
+      candidates.push({node,center,size,score:roundness+(1-thinness)*.35})
+    })
+    const halfX=Math.max(spec.stance*.5,.7),halfZ=Math.max(spec.wheelbase*.5,.8)
+    const corners=[{key:'FL',front:true,sideSign:-1},{key:'FR',front:true,sideSign:1},{key:'RL',front:false,sideSign:-1},{key:'RR',front:false,sideSign:1}]
+    const chosen=new Set()
+    for(const corner of corners){
+      if(wheels.some(w=>w.front===corner.front&&w.sideSign===corner.sideSign))continue
+      const targetZ=(corner.front?1:-1)*halfZ
+      const targetX=corner.sideSign*halfX
+      const candidate=candidates.filter(c=>!chosen.has(c.node)).sort((a,b)=>{
+        const da=Math.abs(a.center.x-targetX)+Math.abs(a.center.z-targetZ)*.7
+        const db=Math.abs(b.center.x-targetX)+Math.abs(b.center.z-targetZ)*.7
+        return da-db
+      })[0]
+      if(!candidate)continue
+      chosen.add(candidate.node);usedWheelNodes.add(candidate.node)
+      const node=candidate.node,dimensions=candidate.size
+      const axisIndex=[dimensions.x,dimensions.y,dimensions.z].indexOf(Math.min(dimensions.x,dimensions.y,dimensions.z))
+      const radius=THREE.MathUtils.clamp(([dimensions.x,dimensions.y,dimensions.z].filter((_,i)=>i!==axisIndex).reduce((a,b)=>a+b,0))/4,.18,.75)
+      wheels.push({node,front:corner.front,side:corner.sideSign>0,sideSign:corner.sideSign,spinAxis:new THREE.Vector3(axisIndex===0?1:0,axisIndex===1?1:0,axisIndex===2?1:0),steerAxis:new THREE.Vector3(0,1,0),spinAngle:0,baseQuaternion:node.quaternion.clone(),basePosition:node.position.clone(),basePositionY:node.position.y,suspensionOffset:0,suspensionTravel:THREE.MathUtils.clamp(radius*.34*(spec.spring||1),.085,.235),radius,axisLabel:['X','Y','Z'][axisIndex],geometryValid:true,geometrySize:[dimensions.x,dimensions.y,dimensions.z].map(n=>+n.toFixed(3)),inferred:true})
+    }
+  }
   model.updateMatrixWorld(true)
   if(wheels.length===4){
     const worldPos=wheels.map(w=>{const p=new THREE.Vector3();w.node.getWorldPosition(p);return {w,p}})
@@ -214,7 +249,7 @@ async function loadVehicle(spec){
   const missingCorners=expectedCorners.filter(corner=>!foundCorners.includes(corner))
   model.userData.wheelRigValid=wheels.length===4&&new Set(wheels.map(w=>w.node.uuid)).size===4&&missingCorners.length===0&&wheels.every(w=>w.geometryValid&&Number.isFinite(w.radius)&&w.radius>=.18&&w.radius<=.75)
   const audit=wheels.map(w=>{const p=new THREE.Vector3();w.node.getWorldPosition(p);return {corner:(w.front?'F':'R')+(w.side?'R':'L'),node:w.node.name,axis:w.axisLabel,radius:+w.radius.toFixed(2),geometry:w.geometrySize,x:+p.x.toFixed(2),z:+p.z.toFixed(2)}})
-  model.userData.wheelRigReport={asset:spec.asset,valid:model.userData.wheelRigValid,found:foundCorners,missing:missingCorners,wheels:audit}
+  model.userData.wheelRigReport={asset:spec.asset,valid:model.userData.wheelRigValid,found:foundCorners,missing:missingCorners,method:wheels.map(w=>w.inferred?'geometry-inferred':'named'),wheels:audit}
   if(!model.userData.wheelRigValid)console.warn('Wheel rig audit failed:',spec.name,model.userData.wheelRigReport)
   else console.info('Wheel rig audit passed:',spec.name,model.userData.wheelRigReport)
   return model
