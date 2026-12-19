@@ -123,6 +123,10 @@ const modelLoader=new GLTFLoader()
 const modelCache=new Map()
 const wheelAuditRegistry=new Map()
 if(typeof window!=='undefined')window.__ZA_WHEEL_AUDIT__=wheelAuditRegistry
+const auditPanel=document.createElement('section');auditPanel.id='za-wheel-audit';auditPanel.style.cssText='position:fixed;z-index:30;right:12px;bottom:12px;width:min(390px,calc(100vw - 24px));max-height:42vh;overflow:auto;padding:10px 12px;background:rgba(8,12,19,.94);border:1px solid #34516d;border-radius:10px;color:#e9f2ff;font:11px/1.45 ui-monospace,monospace;box-shadow:0 8px 28px #0008;';auditPanel.innerHTML='<div style="display:flex;gap:8px;align-items:center;justify-content:space-between"><b>WHEEL RIG AUDIT · 7 ASSETS</b><button id="za-audit-run" type="button" style="background:#1c4161;color:white;border:1px solid #4d83a9;border-radius:6px;padding:5px 8px;font:inherit">RUN ALL 7</button></div><pre id="za-audit-output" style="white-space:pre-wrap;overflow-wrap:anywhere;margin:8px 0 0">No models audited yet.</pre>';document.body.append(auditPanel)
+const auditOutput=document.getElementById('za-audit-output'),auditRun=document.getElementById('za-audit-run')
+function renderWheelAudit(){const reports=[...wheelAuditRegistry.entries()];auditOutput.textContent=reports.length?reports.map(([name,r])=>name+' · '+(r.valid?'PASS':'CHECK')+' · '+r.found.join(',')+' · missing: '+(r.missing.join(',')||'none')+'\\n'+r.wheels.map(w=>w.corner+' '+w.node+' axis '+w.axis+' ['+w.spinAxis.join(',')+'] r='+w.radius+' pos='+w.x+','+w.z+' '+w.method).join('\\n')).join('\\n\\n'):'No models audited yet.'}
+auditRun.addEventListener('click',async()=>{auditRun.disabled=true;auditRun.textContent='AUDITING…';try{for(const spec of CARS){await loadVehicle(spec);renderWheelAudit()}auditRun.textContent='AUDIT COMPLETE'}catch(error){console.error('Seven-asset wheel audit failed:',error);auditRun.textContent='AUDIT FAILED'}finally{auditRun.disabled=false}})
 async function loadVehicle(spec){
   if(!modelCache.has(spec.asset)) modelCache.set(spec.asset,modelLoader.loadAsync(spec.asset))
   const gltf=await modelCache.get(spec.asset)
@@ -196,15 +200,20 @@ async function loadVehicle(spec){
   if(wheels.length<4){
     model.updateMatrixWorld(true)
     const candidates=[]
+    const modelBounds=new THREE.Box3().setFromObject(model),modelSize=modelBounds.getSize(new THREE.Vector3())
     model.traverse(node=>{
       if(!node.isMesh||!node.geometry||usedWheelNodes.has(node))return
       if(!node.geometry.boundingBox)node.geometry.computeBoundingBox()
       if(!node.geometry.boundingBox)return
+      node.updateWorldMatrix(true,false)
       const box=node.geometry.boundingBox.clone().applyMatrix4(node.matrixWorld)
       const size=box.getSize(new THREE.Vector3()),center=box.getCenter(new THREE.Vector3())
       const dims=[size.x,size.y,size.z].sort((a,b)=>b-a)
       const roundness=dims[1]/Math.max(dims[0],.001),thinness=dims[2]/Math.max(dims[0],.001)
-      if(roundness<.55||thinness>.82||center.y>size.y*.9)return
+      const nearGround=center.y<=modelBounds.min.y+modelSize.y*.64
+      const outboard=Math.abs(center.x)>=modelSize.x*.17
+      const axleRegion=Math.abs(center.z)>=modelSize.z*.16
+      if(roundness<.52||thinness>.78||!nearGround||!outboard||!axleRegion)return
       candidates.push({node,center,size,score:roundness+(1-thinness)*.35})
     })
     const halfX=Math.max(spec.stance*.5,.7),halfZ=Math.max(spec.wheelbase*.5,.8)
@@ -212,19 +221,17 @@ async function loadVehicle(spec){
     const chosen=new Set()
     for(const corner of corners){
       if(wheels.some(w=>w.front===corner.front&&w.sideSign===corner.sideSign))continue
-      const targetZ=(corner.front?1:-1)*halfZ
-      const targetX=corner.sideSign*halfX
-      const candidate=candidates.filter(c=>!chosen.has(c.node)).sort((a,b)=>{
-        const da=Math.abs(a.center.x-targetX)+Math.abs(a.center.z-targetZ)*.7
-        const db=Math.abs(b.center.x-targetX)+Math.abs(b.center.z-targetZ)*.7
-        return da-db
-      })[0]
-      if(!candidate)continue
+      const targetZ=(corner.front?1:-1)*halfZ,targetX=corner.sideSign*halfX
+      const ranked=candidates.filter(c=>!chosen.has(c.node)).map(c=>({...c,distance:Math.hypot((c.center.x-targetX)/Math.max(halfX,.1),(c.center.z-targetZ)/Math.max(halfZ,.1))})).sort((a,b)=>a.distance-b.distance)
+      const candidate=ranked[0]
+      if(!candidate||candidate.distance>1.35)continue
       chosen.add(candidate.node);usedWheelNodes.add(candidate.node)
       const node=candidate.node,dimensions=candidate.size
       const axisIndex=[dimensions.x,dimensions.y,dimensions.z].indexOf(Math.min(dimensions.x,dimensions.y,dimensions.z))
+      const worldAxis=new THREE.Vector3(axisIndex===0?1:0,axisIndex===1?1:0,axisIndex===2?1:0)
+      const spinAxis=worldAxis.transformDirection(node.matrixWorld.clone().invert())
       const radius=THREE.MathUtils.clamp(([dimensions.x,dimensions.y,dimensions.z].filter((_,i)=>i!==axisIndex).reduce((a,b)=>a+b,0))/4,.18,.75)
-      wheels.push({node,front:corner.front,side:corner.sideSign>0,sideSign:corner.sideSign,spinAxis:new THREE.Vector3(axisIndex===0?1:0,axisIndex===1?1:0,axisIndex===2?1:0),steerAxis:new THREE.Vector3(0,1,0),spinAngle:0,baseQuaternion:node.quaternion.clone(),basePosition:node.position.clone(),basePositionY:node.position.y,suspensionOffset:0,suspensionTravel:THREE.MathUtils.clamp(radius*.34*(spec.spring||1),.085,.235),radius,axisLabel:['X','Y','Z'][axisIndex],geometryValid:true,geometrySize:[dimensions.x,dimensions.y,dimensions.z].map(n=>+n.toFixed(3)),inferred:true})
+      wheels.push({node,front:corner.front,side:corner.sideSign>0,sideSign:corner.sideSign,spinAxis,steerAxis:new THREE.Vector3(0,1,0),spinAngle:0,baseQuaternion:node.quaternion.clone(),basePosition:node.position.clone(),basePositionY:node.position.y,suspensionOffset:0,suspensionTravel:THREE.MathUtils.clamp(radius*.34*(spec.spring||1),.085,.235),radius,axisLabel:['X','Y','Z'][axisIndex],geometryValid:true,geometrySize:[dimensions.x,dimensions.y,dimensions.z].map(n=>+n.toFixed(3)),inferred:true,inferenceScore:+candidate.score.toFixed(3),inferenceDistance:+candidate.distance.toFixed(3)})
     }
   }
   model.updateMatrixWorld(true)
@@ -250,11 +257,12 @@ async function loadVehicle(spec){
   const expectedCorners=['FL','FR','RL','RR'],foundCorners=wheels.map(w=>(w.front?'F':'R')+(w.side?'R':'L'))
   const missingCorners=expectedCorners.filter(corner=>!foundCorners.includes(corner))
   model.userData.wheelRigValid=wheels.length===4&&new Set(wheels.map(w=>w.node.uuid)).size===4&&missingCorners.length===0&&wheels.every(w=>w.geometryValid&&Number.isFinite(w.radius)&&w.radius>=.18&&w.radius<=.75)
-  const audit=wheels.map(w=>{const p=new THREE.Vector3();w.node.getWorldPosition(p);return {corner:(w.front?'F':'R')+(w.side?'R':'L'),node:w.node.name,axis:w.axisLabel,radius:+w.radius.toFixed(2),geometry:w.geometrySize,x:+p.x.toFixed(2),z:+p.z.toFixed(2)}})
+  const audit=wheels.map(w=>{const p=new THREE.Vector3();w.node.getWorldPosition(p);return {corner:(w.front?'F':'R')+(w.side?'R':'L'),node:w.node.name,axis:w.axisLabel,spinAxis:w.spinAxis.toArray().map(n=>+n.toFixed(3)),radius:+w.radius.toFixed(2),geometry:w.geometrySize,x:+p.x.toFixed(2),z:+p.z.toFixed(2),method:w.inferred?'geometry-inferred':'named',inferenceScore:w.inferenceScore??null,inferenceDistance:w.inferenceDistance??null}})
   model.userData.wheelRigReport={asset:spec.asset,valid:model.userData.wheelRigValid,found:foundCorners,missing:missingCorners,method:wheels.map(w=>w.inferred?'geometry-inferred':'named'),wheels:audit}
   wheelAuditRegistry.set(spec.name,model.userData.wheelRigReport)
   if(!model.userData.wheelRigValid)console.warn('Wheel rig audit failed:',spec.name,model.userData.wheelRigReport)
   else console.info('Wheel rig audit passed:',spec.name,model.userData.wheelRigReport)
+  renderWheelAudit()
   return model
 }
 const carAnchor=new THREE.Group();scene.add(carAnchor)
@@ -465,7 +473,7 @@ function cameraUpdate(dt){
  const speedRatio=Math.min(Math.abs(speed)/Math.max(CARS[selected].top,1),1)
  const cameraSlip=THREE.MathUtils.clamp(lateralVelocity*.018,-.2,.2)
  cameraImpact=THREE.MathUtils.damp(cameraImpact,0,5.5,dt)
- cameraRoll=THREE.MathUtils.damp(cameraRoll,-steer*speedRatio*.045-Math.sign(lateralVelocity)*Math.min(.035,Math.abs(lateralVelocity)*.006),3.8,dt)
+ cameraRoll=THREE.MathUtils.damp(cameraRoll,-steer*speedRatio*.045-Math.sign(lateralVelocity)*Math.min(.035,Math.abs(lateralVelocity)*.006)-Math.sign(lateralVelocity||1)*Math.min(.045,cameraImpact*.055),3.8,dt)
  const speedFov=62+Math.min(11,speedRatio*14)
  camera.fov=THREE.MathUtils.damp(camera.fov,speedFov,2.4,dt);camera.updateProjectionMatrix()
  const lookAhead=cameraMode===1? -42 : -Math.min(22,8+speedRatio*14)
