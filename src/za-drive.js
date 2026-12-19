@@ -160,6 +160,10 @@ const carAnchor=new THREE.Group();scene.add(carAnchor)
 let selected=0,carMesh=null,driving=false,paused=false,speed=0,positionX=0,steer=0,distance=0,cameraMode=0,boostCharge=100
 const PAINTS=[{name:'Arctic Silver',hex:0xcbd2db},{name:'Racing Red',hex:0xd92d3d},{name:'Electric Blue',hex:0x1768d5},{name:'Graphite',hex:0x252a32},{name:'Pearl White',hex:0xf0eee8},{name:'Lime',hex:0xb5d334}]
 const paintByCar=new Map()
+try{
+  const saved=JSON.parse(localStorage.getItem('za-racing-paints')||'{}')
+  CARS.forEach((_,i)=>{if(Number.isInteger(saved[i])&&saved[i]>=0&&saved[i]<PAINTS.length)paintByCar.set(i,saved[i])})
+}catch{}
 const keys=new Set(),touch={left:false,right:false,gas:false,brake:false,boost:false}
 let selectionToken=0
 async function selectCar(index){
@@ -186,6 +190,7 @@ const paintPanel=document.createElement('div');paintPanel.className='paint-panel
 PAINTS.forEach((paint,i)=>{const b=document.createElement('button');b.className='paint-chip';b.type='button';b.title=paint.name;b.setAttribute('aria-label',paint.name);b.style.setProperty('--paint','#'+paint.hex.toString(16).padStart(6,'0'));b.addEventListener('click',()=>applyPaint(i));$('paint-options').append(b)})
 function applyPaint(index){
   paintByCar.set(selected,index)
+  try{localStorage.setItem('za-racing-paints',JSON.stringify(Object.fromEntries(paintByCar)))}catch{}
   document.querySelectorAll('.paint-chip').forEach((b,i)=>b.classList.toggle('active',i===index))
   if(!carMesh)return
   const targets=carMesh.userData.paintMaterials||[]
@@ -195,10 +200,42 @@ function applyPaint(index){
   $('paint-status').textContent=PAINTS[index].name.toUpperCase()+' · '+targets.length+' MATERIAL'+(targets.length===1?'':'S')
 }
 selectCar(0)
-function start(){driving=true;paused=false;setShowroom(false);$('garage-screen').classList.add('hidden');$('pause-screen').classList.add('hidden');$('hud').classList.remove('hidden');if(matchMedia('(pointer:coarse)').matches)$('touch-controls').classList.remove('hidden');toast('Drive safe. Find your line.')}
+let audioContext=null,engineOscA=null,engineOscB=null,engineFilter=null,engineGain=null,windGain=null
+function startEngineAudio(){
+  if(!audioContext){
+    const AudioCtx=window.AudioContext||window.webkitAudioContext
+    if(!AudioCtx)return
+    audioContext=new AudioCtx()
+    engineOscA=audioContext.createOscillator();engineOscB=audioContext.createOscillator()
+    engineFilter=audioContext.createBiquadFilter();engineGain=audioContext.createGain();windGain=audioContext.createGain()
+    engineOscA.type='sawtooth';engineOscB.type='triangle'
+    engineFilter.type='lowpass';engineFilter.frequency.value=420
+    engineGain.gain.value=0;windGain.gain.value=0
+    engineOscA.connect(engineFilter);engineOscB.connect(engineFilter);engineFilter.connect(engineGain);engineGain.connect(audioContext.destination)
+    const wind=audioContext.createBufferSource(),buffer=audioContext.createBuffer(1,audioContext.sampleRate*2,audioContext.sampleRate),data=buffer.getChannelData(0)
+    for(let i=0;i<data.length;i++)data[i]=Math.random()*2-1
+    wind.buffer=buffer;wind.loop=true
+    const windFilter=audioContext.createBiquadFilter();windFilter.type='lowpass';windFilter.frequency.value=500
+    wind.connect(windFilter);windFilter.connect(windGain);windGain.connect(audioContext.destination);wind.start()
+    engineOscA.start();engineOscB.start()
+  }
+  audioContext.resume().catch(()=>{})
+}
+function updateEngineAudio(){
+  if(!audioContext||!engineOscA)return
+  const t=audioContext.currentTime,spec=CARS[selected],rpm= Math.max(0,speed/spec.top)
+  const base=spec.class.includes('SUPER')||spec.class.includes('SUPERCAR')?62:spec.class.includes('TRACK')?54:spec.class.includes('4X4')||spec.class.includes('SUV')?34:46
+  const active=driving&&!paused
+  engineOscA.frequency.setTargetAtTime(base+rpm*175+(controls().gas?18:0),t,.08)
+  engineOscB.frequency.setTargetAtTime((base+rpm*175)*1.51,t,.1)
+  engineGain.gain.setTargetAtTime(active?.018+rpm*.055:0,t,.12)
+  windGain.gain.setTargetAtTime(active?rpm*.025:0,t,.2)
+  engineFilter.frequency.setTargetAtTime(260+rpm*1250,t,.12)
+}
+function start(){driving=true;paused=false;startEngineAudio();setShowroom(false);$('garage-screen').classList.add('hidden');$('pause-screen').classList.add('hidden');$('hud').classList.remove('hidden');if(matchMedia('(pointer:coarse)').matches)$('touch-controls').classList.remove('hidden');toast('Drive safe. Find your line.')}
 $('start-drive').addEventListener('click',start)
-$('resume-drive').addEventListener('click',()=>{paused=false;$('pause-screen').classList.add('hidden');$('hud').classList.remove('hidden')})
-$('back-garage').addEventListener('click',()=>{paused=false;driving=false;setShowroom(true);$('pause-screen').classList.add('hidden');$('hud').classList.add('hidden');$('touch-controls').classList.add('hidden');$('garage-screen').classList.remove('hidden')})
+$('resume-drive').addEventListener('click',()=>{paused=false;audioContext?.resume().catch(()=>{});$('pause-screen').classList.add('hidden');$('hud').classList.remove('hidden')})
+$('back-garage').addEventListener('click',()=>{paused=false;driving=false;speed=0;audioContext?.suspend().catch(()=>{});setShowroom(true);$('pause-screen').classList.add('hidden');$('hud').classList.add('hidden');$('touch-controls').classList.add('hidden');$('garage-screen').classList.remove('hidden')})
 function pause(){if(!driving)return;paused=!paused;$('pause-screen').classList.toggle('hidden',!paused);$('hud').classList.toggle('hidden',paused)}
 function toast(msg){$('toast').textContent=msg;$('toast').classList.add('show');setTimeout(()=>$('toast').classList.remove('show'),1900)}
 function reset(){speed=0;positionX=0;distance=0;carAnchor.position.x=0;toast('Vehicle reset')}
@@ -210,7 +247,7 @@ function controls(){
   return {gas:keys.has('KeyW')||keys.has('ArrowUp')||touch.gas||(pad?.buttons[7]?.value||0),brake:keys.has('KeyS')||keys.has('ArrowDown')||touch.brake||(pad?.buttons[6]?.value||0),left:keys.has('KeyA')||keys.has('ArrowLeft')||touch.left||(pad?.axes[0]||0)<-.15,right:keys.has('KeyD')||keys.has('ArrowRight')||touch.right||(pad?.axes[0]||0)>.15,hand:keys.has('Space')||(pad?.buttons[0]?.pressed||false),boost:keys.has('ShiftLeft')||keys.has('ShiftRight')||touch.boost||(pad?.buttons[1]?.pressed||false)}
 }
 function update(dt){
- if(!driving||paused)return
+ if(!driving||paused){updateEngineAudio();return}
  const c=controls(),spec=CARS[selected],gas=!!c.gas,brake=!!c.brake
  const boosting=!!c.boost&&boostCharge>0&&gas
  if(boosting)boostCharge=Math.max(0,boostCharge-24*dt);else boostCharge=Math.min(100,boostCharge+9*dt)
@@ -240,6 +277,7 @@ function update(dt){
  roadside.forEach(p=>{p.position.z+=speed*dt/3.6;if(p.position.z>20)p.position.z-=1800;const trackZ=p.position.z-roadOffset;p.position.x=roadCenterX(trackZ)+p.userData.side*9.5;p.position.y=roadHeight(trackZ)})
  $('speed').textContent=String(Math.round(speed)).padStart(3,'0')
  $('gear').textContent=speed<1?'N':speed<45?'1':speed<85?'2':speed<135?'3':speed<190?'4':speed<245?'5':'6'
+ updateEngineAudio()
 }
 function cameraUpdate(dt){
  if(!driving){carAnchor.rotation.y+=dt*.22;camera.position.lerp(new THREE.Vector3(6.8,3.1,7.4),1-Math.exp(-dt*2.6));camera.lookAt(carAnchor.position.x,.85,0);return}
