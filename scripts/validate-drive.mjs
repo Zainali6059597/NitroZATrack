@@ -55,7 +55,7 @@ const required = [
   ['audit registry reset before every run', 'wheelAuditRegistry.clear();renderWheelAudit()'],
   ['audit progress advances after every attempted asset', "auditRun.textContent='AUDITING '+completed+'/'+CARS.length"],
   ['failed GLB promises are evicted for retry', 'if(modelCache.get(spec.asset)===pending)modelCache.delete(spec.asset)'],
-  ['audit records carry run identifiers', 'runId, status: \'loading\''],
+  ['audit records carry run identifiers', 'runId, status:\'loading\''],
   ['audit records include attempt timestamps', 'attemptedAt:new Date(startedAt).toISOString()'],
   ['audit records include completion timing', 'durationMs:Date.now()-startedAt'],
   ['export is blocked during an active audit', 'if(auditRunning||!snapshot.complete)'],
