@@ -136,6 +136,21 @@ curl -fL --retry 3 "https://vinish-models.pages.dev/sports-cars/track-day-coupe.
 curl -fL --retry 3 "https://models.vinish.dev/realistic-cars/boxy-off-roader.glb" -o "$CAR_DIR/boxy-off-roader.glb"
 curl -fL --retry 3 "https://models.vinish.dev/realistic-cars/grand-tourer.glb" -o "$CAR_DIR/grand-tourer.glb"
 curl -fL --retry 3 "https://vinish-models.pages.dev/offroad-4x4s/ranger-4x4.glb" -o "$CAR_DIR/ranger-4x4.glb"
+python3 - "$CAR_DIR" <<'PY'
+from pathlib import Path
+import sys
+root = Path(sys.argv[1])
+assets = sorted(root.glob('*.glb'))
+if len(assets) != 7:
+    raise SystemExit(f'Expected seven GLB assets, found {len(assets)}')
+for asset in assets:
+    data = asset.read_bytes()[:12]
+    if len(data) < 12 or data[:4] != b'glTF':
+        raise SystemExit(f'Invalid GLB header: {asset.name}')
+    if asset.stat().st_size < 1024:
+        raise SystemExit(f'GLB asset unexpectedly small: {asset.name}')
+    print(f'GLB preflight PASS: {asset.name} ({asset.stat().st_size} bytes)')
+PY
 cat > "$CAR_DIR/CREDITS.txt" <<'EOF'
 Vehicle models by vinish.dev — https://vinish.dev/free-3d-models/
 Licensed under Creative Commons Attribution 4.0 (CC BY 4.0).
