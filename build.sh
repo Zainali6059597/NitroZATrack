@@ -46,7 +46,7 @@ overlay = r"""
  const garage=document.getElementById('za-garage-panel');
  const guide=document.getElementById('za-guide-panel');
  const close=()=>{garage.hidden=true;guide.hidden=true;};
- document.getElementById('za-garage').addEventListener('click',()=>{guide.hidden=true;garage.hidden=false;});
+ document.getElementById('za-garage').addEventListener('click',()=>{location.href='./za-drive.html';});
  document.getElementById('za-settings').addEventListener('click',()=>{garage.hidden=true;guide.hidden=false;});
  shell.querySelectorAll('[data-close]').forEach(b=>b.addEventListener('click',close));
  document.getElementById('za-drive').addEventListener('click',()=>{location.href='./za-drive.html';});
