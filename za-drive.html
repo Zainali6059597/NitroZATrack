@@ -1,0 +1,34 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="theme-color" content="#080b10">
+  <title>Z.A Racing — Drive</title>
+  <link rel="stylesheet" href="/src/za-drive.css">
+  <script type="module" src="/src/za-drive.js"></script>
+</head>
+<body>
+  <canvas id="drive-world" aria-label="Z.A Racing 3D driving world"></canvas>
+  <div id="drive-vignette"></div>
+  <header class="drive-brand"><a href="./index.html"><b>Z.A</b><span>RACING</span></a><span class="session-tag"><i></i> PRIVATE SESSION</span></header>
+  <section id="garage-screen" class="screen">
+    <div class="garage-heading"><p class="eyebrow">Z.A MOTOR COLLECTION / 001—007</p><h1>CHOOSE YOUR<br><em>DRIVE.</em></h1><p class="subcopy">Seven machines. One road. Your call.</p></div>
+    <div id="car-list" class="car-list"></div>
+    <div class="garage-bottom"><span>ORIGINAL Z.A DRIVE WORLD</span><button id="start-drive" class="primary" disabled>PREPARING DRIVE <b>↗</b></button></div>
+  </section>
+  <section id="pause-screen" class="screen hidden">
+    <div class="pause-card"><p class="eyebrow">SESSION PAUSED</p><h2>TAKE A BREATHER.</h2><button id="resume-drive" class="primary">RESUME DRIVE ↗</button><button id="back-garage" class="secondary">CHANGE CAR</button><a href="./index.html">MAIN MENU</a></div>
+  </section>
+  <aside id="hud" class="hud hidden">
+    <div class="hud-top"><span class="hud-model" id="hud-model">911 CARRERA S</span><span class="hud-mode">FREE DRIVE <i></i></span></div>
+    <div class="speed-block"><strong id="speed">000</strong><span>KM/H</span><div class="gear" id="gear">D</div></div>
+    <div class="hud-bottom"><span>W A S D / ARROWS <b>DRIVE</b></span><span>C <b>CAMERA</b> · ESC <b>PAUSE</b></span></div>
+  </aside>
+  <div id="touch-controls" class="hidden">
+    <div class="touch-steer"><button data-control="left">◀</button><button data-control="right">▶</button></div>
+    <div class="touch-pedals"><button data-control="brake">BRAKE</button><button data-control="gas">GAS</button></div>
+  </div>
+  <div id="toast" role="status"></div>
+</body>
+</html>
