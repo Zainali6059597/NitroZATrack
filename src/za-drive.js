@@ -229,7 +229,8 @@ async function loadVehicle(spec){
       const node=candidate.node,dimensions=candidate.size
       const axisIndex=[dimensions.x,dimensions.y,dimensions.z].indexOf(Math.min(dimensions.x,dimensions.y,dimensions.z))
       const worldAxis=new THREE.Vector3(axisIndex===0?1:0,axisIndex===1?1:0,axisIndex===2?1:0)
-      const spinAxis=worldAxis.transformDirection(node.matrixWorld.clone().invert())
+      const worldQuaternion=new THREE.Quaternion();node.getWorldQuaternion(worldQuaternion)
+      const spinAxis=worldAxis.applyQuaternion(worldQuaternion.invert()).normalize()
       const radius=THREE.MathUtils.clamp(([dimensions.x,dimensions.y,dimensions.z].filter((_,i)=>i!==axisIndex).reduce((a,b)=>a+b,0))/4,.18,.75)
       wheels.push({node,front:corner.front,side:corner.sideSign>0,sideSign:corner.sideSign,spinAxis,steerAxis:new THREE.Vector3(0,1,0),spinAngle:0,baseQuaternion:node.quaternion.clone(),basePosition:node.position.clone(),basePositionY:node.position.y,suspensionOffset:0,suspensionTravel:THREE.MathUtils.clamp(radius*.34*(spec.spring||1),.085,.235),radius,axisLabel:['X','Y','Z'][axisIndex],geometryValid:true,geometrySize:[dimensions.x,dimensions.y,dimensions.z].map(n=>+n.toFixed(3)),inferred:true,inferenceScore:+candidate.score.toFixed(3),inferenceDistance:+candidate.distance.toFixed(3)})
     }
