@@ -98,6 +98,7 @@ css += """
 @media(max-width:760px){.za-main{grid-template-columns:1fr;padding-top:30px;gap:0}.za-car-preview{height:230px;grid-row:1}.za-copy h1{font-size:55px}.za-footer span:nth-child(2){display:none}.za-car-grid{grid-template-columns:1fr}.za-car-option{min-height:145px}.za-guide-grid{grid-template-columns:repeat(2,minmax(0,1fr))}.za-top{padding:18px 20px}}
 
 """
+css += """
 /* Z.A Racing identity layer */
 .brand{display:inline-flex;align-items:baseline;gap:.16em;color:#f7f8fb;font-weight:900;letter-spacing:-.075em;line-height:.82}
 .brand svg{display:none}
