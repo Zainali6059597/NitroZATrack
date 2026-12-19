@@ -73,7 +73,14 @@ const required = [
   ['per-wheel unit axis diagnostics', 'axisUnitLength:+w.spinAxis.length().toFixed(4)'],
   ['per-wheel suspension travel diagnostics', 'suspensionTravel:+w.suspensionTravel.toFixed(3)'],
   ['high-speed steering stability reduction', 'highSpeedSteerScale=THREE.MathUtils.lerp(1,.72'],
-  ['speed-sensitive tyre load reduction', 'Math.max(0,Math.abs(speed)-150)*.00045']
+  ['speed-sensitive tyre load reduction', 'Math.max(0,Math.abs(speed)-150)*.00045'],
+  ['live wheel contact telemetry registry', 'window.__ZA_WHEEL_CONTACT__=wheelContactTelemetry'],
+  ['per-corner contact state telemetry', 'const contactFrame=[]'],
+  ['grounded contact classification', 'const grounded=Math.abs(rawContactError)<=w.suspensionTravel*1.08'],
+  ['suspension travel and velocity telemetry', 'travelRatio:+travelRatio.toFixed(3),travelLimit:w.suspensionTravel,velocity:+w.suspensionVelocity.toFixed(3)'],
+  ['contact load telemetry', 'load:+contactLoad.toFixed(3)'],
+  ['live four-wheel telemetry summary', 'grounded:contactFrame.filter(w=>w.grounded).length'],
+  ['telemetry UI displays per-wheel state', "contactTelemetryOutput.textContent='CONTACT · '"]
 ]
 const missing = required.filter(([, token]) => !source.includes(token)).map(([label]) => label)
 const assets = [...source.matchAll(/asset:'\.\/assets\/cars\/([^']+\.glb)'/g)].map(match => match[1])
