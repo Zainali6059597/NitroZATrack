@@ -94,7 +94,7 @@ const auditReliabilityChecks=[
  ['audit run re-entry guard','if(auditRunning)return'],
  ['fresh audit run identifier','const runId=++wheelAuditRunId'],
  ['asset-level exception isolation','catch(error){const message=String(error?.message'],
- ['export waits for all attempted records','auditExport.disabled=!snapshot.complete'],
+ ['export waits for all attempted records','auditExport.disabled=auditRunning||!snapshot.complete'],
  ['versioned audit export schema','za-racing-wheel-audit/v2']
 ]
 const auditMissing=auditReliabilityChecks.filter(([,token])=>!source.includes(token)).map(([label])=>label)
