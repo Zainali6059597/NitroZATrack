@@ -190,7 +190,7 @@ const showroomRed=new THREE.PointLight(0xe33b4b,17,14,2);showroomRed.position.se
 const showroomWorld=[ground,roadGroup,mountainGroup,sceneryGroup,terrainDetailGroup,dashGroup,roadsideGroup]
 function setShowroom(active){showroom.visible=active;showroomWorld.forEach(o=>o.visible=!active);scene.background.set(active?0x090d14:0x9db4c8);scene.fog.color.set(active?0x090d14:0x9db4c8);scene.fog.near=active?35:100;scene.fog.far=active?100:520}
 setShowroom(true)
-let selected=0,carMesh=null,driving=false,paused=false,speed=0,positionX=0,lateralVelocity=0,steer=0,distance=0,trackTravel=0,cameraMode=0,boostCharge=100,offroad=false,driftAmount=0
+let selected=0,carMesh=null,driving=false,paused=false,speed=0,positionX=0,lateralVelocity=0,steer=0,distance=0,trackTravel=0,cameraMode=0,boostCharge=100,offroad=false,offroadBlend=0,driftAmount=0
 const PAINTS=[{name:'Arctic Silver',hex:0xcbd2db},{name:'Racing Red',hex:0xd92d3d},{name:'Electric Blue',hex:0x1768d5},{name:'Graphite',hex:0x252a32},{name:'Pearl White',hex:0xf0eee8},{name:'Lime',hex:0xb5d334}]
 const paintByCar=new Map()
 try{
@@ -274,7 +274,7 @@ $('resume-drive').addEventListener('click',()=>{paused=false;audioContext?.resum
 $('back-garage').addEventListener('click',()=>{paused=false;driving=false;speed=0;audioContext?.suspend().catch(()=>{});setShowroom(true);$('pause-screen').classList.add('hidden');$('hud').classList.add('hidden');$('touch-controls').classList.add('hidden');$('garage-screen').classList.remove('hidden')})
 function pause(){if(!driving)return;paused=!paused;$('pause-screen').classList.toggle('hidden',!paused);$('hud').classList.toggle('hidden',paused)}
 function toast(msg){$('toast').textContent=msg;$('toast').classList.add('show');setTimeout(()=>$('toast').classList.remove('show'),1900)}
-function reset(){speed=0;positionX=0;lateralVelocity=0;distance=0;trackTravel=0;offroad=false;driftAmount=0;carAnchor.position.x=roadCenterX(0);carAnchor.position.y=roadHeight(0)+(CARS[selected].ride||0);carAnchor.rotation.set(0,0,0);roadGroup.position.z=0;sceneryGroup.position.z=0;terrainDetailGroup.position.z=0;ground.position.z=-820;$('surface-state').textContent='ASPHALT · HIGH GRIP';$('surface-state').classList.remove('offroad');$('distance').textContent='0.00 KM';toast('Vehicle reset')}
+function reset(){speed=0;positionX=0;lateralVelocity=0;distance=0;trackTravel=0;offroad=false;offroadBlend=0;driftAmount=0;carAnchor.position.x=roadCenterX(0);carAnchor.position.y=roadHeight(0)+(CARS[selected].ride||0);carAnchor.rotation.set(0,0,0);roadGroup.position.z=0;sceneryGroup.position.z=0;terrainDetailGroup.position.z=0;ground.position.z=-820;$('surface-state').textContent='ASPHALT · HIGH GRIP';$('surface-state').classList.remove('offroad');$('distance').textContent='0.00 KM';toast('Vehicle reset')}
 addEventListener('keydown',e=>{if(['ArrowUp','ArrowDown','ArrowLeft','ArrowRight','Space'].includes(e.code))e.preventDefault();keys.add(e.code);if(e.code==='Escape')pause();if(e.code==='KeyC'){cameraMode=(cameraMode+1)%3;toast(['CHASE CAMERA','HOOD CAMERA','FAR CHASE'][cameraMode])}if(e.code==='KeyR')reset()})
 addEventListener('keyup',e=>keys.delete(e.code))
 $('hud-camera').addEventListener('click',()=>{cameraMode=(cameraMode+1)%3;toast(['CHASE CAMERA','HOOD CAMERA','FAR CHASE'][cameraMode])})
@@ -294,7 +294,7 @@ function update(dt){
  const forwardForce=gas&&speed>=0?spec.accel*3.15*boostPower:0
  const reverseForce=brake&&speed<=0?spec.accel*1.65:0
  const serviceBrake=brake&&speed>0?42*(spec.brake||1):gas&&speed<0?35*(spec.brake||1):0
- speed+=(forwardForce-reverseForce-Math.sign(speed)*(speed!==0?1.1+Math.abs(speed)*.022:0)-Math.sign(speed)*serviceBrake-(offroad?Math.sign(speed)*(10+Math.abs(speed)*.11):0))*dt
+ speed+=(forwardForce-reverseForce-Math.sign(speed)*(speed!==0?1.1+Math.abs(speed)*.022:0)-Math.sign(speed)*serviceBrake-(offroadBlend*Math.sign(speed)*(10+Math.abs(speed)*.11)))*dt
  speed=THREE.MathUtils.clamp(speed,-28,offroad?Math.min(spec.top*.48,95):spec.top*(boosting?1.12:1))
  $('boost-fill').style.width=boostCharge+'%'
  $('boost-label').textContent=boosting?'BOOST ACTIVE':'BOOST'
@@ -302,7 +302,9 @@ function update(dt){
  steer=THREE.MathUtils.damp(steer,turn,turn?5.5:3.1,dt)
  const speedFactor=.2+.8*Math.min(Math.abs(speed)/110,1)
  offroad=Math.abs(positionX)>5.95
- const surfaceGrip=offroad?.48*(spec.offroad||1):1
+ offroadBlend=THREE.MathUtils.damp(offroadBlend,THREE.MathUtils.clamp((Math.abs(positionX)-5.35)/1.35,0,1),4.8,dt)
+ offroad=offroadBlend>.52
+ const surfaceGrip=THREE.MathUtils.lerp(1,.48*(spec.offroad||1),offroadBlend)
  const grip=spec.grip*surfaceGrip*(c.hand?.34:1)
  const steeringAuthority=THREE.MathUtils.clamp(Math.abs(speed)/42,.12,1.35)*(spec.steer||1)
  lateralVelocity+=steer*steeringAuthority*(2.65/spec.mass)*Math.sign(speed||1)*dt
@@ -331,7 +333,7 @@ function update(dt){
  const bodyPitch=THREE.MathUtils.clamp((gas?1:0)-(brake?1:0),-1,1)*Math.min(.025,Math.abs(speed)/4200)
  carAnchor.rotation.x=THREE.MathUtils.damp(carAnchor.rotation.x,bodyPitch,4.5,dt)
  carAnchor.position.y=roadHeight(trackZ)+(spec.ride||0)+Math.sin(distance*.42)*Math.min(.035,Math.abs(speed)/2600)
- carMesh.userData.wheels.forEach((w,i)=>{const roll=speed*dt/3.6/carMesh.userData.wheelRadius;w.node.rotation.x+=roll*(w.side?-1:1);if(w.front)w.node.rotation.y=w.baseY+steer*.32;const bump=Math.sin(distance*.34+i*Math.PI/2)*Math.min(.035,Math.abs(speed)/1800);w.node.position.y=w.basePositionY+bump+(w.front?bodyPitch:-bodyPitch)*.45})
+ carMesh.userData.wheels.forEach((w,i)=>{const roll=speed*dt/3.6/carMesh.userData.wheelRadius;w.node.rotation.x+=roll*(w.side?-1:1);if(w.front)w.node.rotation.y=w.baseY+steer*.32;w.node.position.y=w.basePositionY;carMesh.updateMatrixWorld(true);const wheelWorld=new THREE.Vector3();w.node.getWorldPosition(wheelWorld);const wheelRoadZ=wheelWorld.z-roadOffset,wheelRoadX=roadCenterX(wheelRoadZ),wheelSurfaceY=roadHeight(wheelRoadZ)+(wheelWorld.x-wheelRoadX)*Math.sin(roadBank(wheelRoadZ));const bodyRoadY=roadHeight(trackZ);const bump=Math.sin(distance*.34+i*Math.PI/2)*Math.min(.018,Math.abs(speed)/3000);const targetWorld=wheelWorld.clone();targetWorld.y+=wheelSurfaceY-bodyRoadY+bump+(w.front?bodyPitch:-bodyPitch)*.45;w.node.parent.worldToLocal(targetWorld);w.node.position.copy(targetWorld)})
  const travelStep=speed*dt/3.6;distance+=Math.abs(travelStep);trackTravel+=travelStep
  dashes.forEach(d=>{d.position.z+=travelStep;if(d.position.z>12)d.position.z-=1800;if(d.position.z< -1800)d.position.z+=1800;const localZ=d.position.z-roadOffset;d.position.x=roadCenterX(localZ);d.position.y=roadHeight(localZ)+.035;d.rotation.y=Math.atan2(roadCenterX(localZ+1)-roadCenterX(localZ-1),2);d.rotation.z=roadBank(localZ)})
  roadside.forEach(p=>{p.position.z+=travelStep;if(p.position.z>20)p.position.z-=1800;if(p.position.z< -1800)p.position.z+=1800;const localZ=p.position.z-roadOffset;p.position.x=roadCenterX(localZ)+p.userData.side*9.5;p.position.y=roadHeight(localZ)})
