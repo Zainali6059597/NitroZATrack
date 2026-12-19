@@ -112,10 +112,19 @@ async function loadVehicle(spec){
   if(!modelCache.has(spec.asset)) modelCache.set(spec.asset,modelLoader.loadAsync(spec.asset))
   const gltf=await modelCache.get(spec.asset)
   const model=gltf.scene.clone(true)
+  const paintMaterials=[]
   model.traverse(node=>{
     if(!node.isMesh)return
     node.castShadow=true;node.receiveShadow=true
-    if(node.material){node.material=node.material.clone();node.material.envMapIntensity=1}
+    if(node.material){
+      const cloneMaterial=m=>{
+        const cloned=m.clone();cloned.envMapIntensity=1
+        const names=(String(node.name)+' '+String(m.name)).toLowerCase()
+        if(cloned.color && /paint|body|car.?body|exterior|shell|fender|bumper|hood|bonnet|door.?panel/.test(names)) paintMaterials.push(cloned)
+        return cloned
+      }
+      node.material=Array.isArray(node.material)?node.material.map(cloneMaterial):cloneMaterial(node.material)
+    }
   })
   const bounds=new THREE.Box3().setFromObject(model)
   const size=bounds.getSize(new THREE.Vector3())
@@ -132,6 +141,7 @@ async function loadVehicle(spec){
   model.updateMatrixWorld(true)
   const wheelRadii=wheels.map(w=>{const b=new THREE.Box3().setFromObject(w.node),s=b.getSize(new THREE.Vector3());return Math.max(s.y,s.z)*.5}).filter(r=>Number.isFinite(r)&&r>.08)
   model.userData.wheels=wheels
+  model.userData.paintMaterials=paintMaterials
   model.userData.wheelRadius=wheelRadii.length?THREE.MathUtils.clamp(wheelRadii.reduce((a,b)=>a+b,0)/wheelRadii.length,.18,.75):.36
   if(wheels.length!==4) console.warn('Expected four wheel nodes for',spec.name,'found',wheels.length)
   return model
@@ -148,6 +158,8 @@ function setShowroom(active){showroom.visible=active;showroomWorld.forEach(o=>o.
 setShowroom(true)
 const carAnchor=new THREE.Group();scene.add(carAnchor)
 let selected=0,carMesh=null,driving=false,paused=false,speed=0,positionX=0,steer=0,distance=0,cameraMode=0,boostCharge=100
+const PAINTS=[{name:'Arctic Silver',hex:0xcbd2db},{name:'Racing Red',hex:0xd92d3d},{name:'Electric Blue',hex:0x1768d5},{name:'Graphite',hex:0x252a32},{name:'Pearl White',hex:0xf0eee8},{name:'Lime',hex:0xb5d334}]
+const paintByCar=new Map()
 const keys=new Set(),touch={left:false,right:false,gas:false,brake:false,boost:false}
 let selectionToken=0
 async function selectCar(index){
@@ -160,6 +172,7 @@ async function selectCar(index){
     const model=await loadVehicle(spec)
     if(token!==selectionToken)return
     carMesh=model;carAnchor.add(carMesh)
+    applyPaint(paintByCar.get(index)??0)
     $('start-drive').disabled=false;$('start-drive').textContent='START DRIVE'
   }catch(error){
     console.error('Vehicle model failed to load:',spec.name,error)
@@ -169,6 +182,18 @@ async function selectCar(index){
   }
 }
 CARS.forEach((c,i)=>{const b=document.createElement('button');b.className='car-card'+(i===0?' selected':'');b.innerHTML='<span class="car-number">0'+(i+1)+'</span><span class="car-swatch" style="--paint:#'+c.color.toString(16).padStart(6,'0')+'"></span><span class="car-info"><b>'+c.name+'</b><small>'+c.brand+' · '+c.class+'</small><small>'+c.power+' HP · '+c.top+' KM/H</small></span><span class="car-arrow">↗</span>';b.addEventListener('click',()=>selectCar(i));$('car-list').append(b)})
+const paintPanel=document.createElement('div');paintPanel.className='paint-panel';paintPanel.innerHTML='<span>BODY FINISH</span><div class="paint-options" id="paint-options"></div><small id="paint-status">SELECT A FINISH</small>';$('car-list').after(paintPanel)
+PAINTS.forEach((paint,i)=>{const b=document.createElement('button');b.className='paint-chip';b.type='button';b.title=paint.name;b.setAttribute('aria-label',paint.name);b.style.setProperty('--paint','#'+paint.hex.toString(16).padStart(6,'0'));b.addEventListener('click',()=>applyPaint(i));$('paint-options').append(b)})
+function applyPaint(index){
+  paintByCar.set(selected,index)
+  document.querySelectorAll('.paint-chip').forEach((b,i)=>b.classList.toggle('active',i===index))
+  if(!carMesh)return
+  const targets=carMesh.userData.paintMaterials||[]
+  if(!targets.length){$('paint-status').textContent='ORIGINAL FINISH · MODEL PAINT NOT EXPOSED';return}
+  const color=new THREE.Color(PAINTS[index].hex)
+  targets.forEach(material=>{material.color.copy(color);material.needsUpdate=true})
+  $('paint-status').textContent=PAINTS[index].name.toUpperCase()+' · '+targets.length+' MATERIAL'+(targets.length===1?'':'S')
+}
 selectCar(0)
 function start(){driving=true;paused=false;setShowroom(false);$('garage-screen').classList.add('hidden');$('pause-screen').classList.add('hidden');$('hud').classList.remove('hidden');if(matchMedia('(pointer:coarse)').matches)$('touch-controls').classList.remove('hidden');toast('Drive safe. Find your line.')}
 $('start-drive').addEventListener('click',start)
