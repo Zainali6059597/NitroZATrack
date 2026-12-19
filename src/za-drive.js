@@ -15,8 +15,9 @@ const scene=new THREE.Scene()
 scene.background=new THREE.Color(0x9db4c8)
 scene.fog=new THREE.Fog(0x9db4c8,100,520)
 const camera=new THREE.PerspectiveCamera(62,innerWidth/innerHeight,.1,900)
-const renderer=new THREE.WebGLRenderer({canvas:$('drive-world'),antialias:true,powerPreference:'high-performance'})
-renderer.setPixelRatio(Math.min(devicePixelRatio,1.75))
+const mobileRender=matchMedia('(pointer:coarse)').matches
+const renderer=new THREE.WebGLRenderer({canvas:$('drive-world'),antialias:!mobileRender,powerPreference:'high-performance'})
+renderer.setPixelRatio(Math.min(devicePixelRatio,mobileRender?1.25:1.75))
 renderer.setSize(innerWidth,innerHeight)
 renderer.shadowMap.enabled=true
 renderer.shadowMap.type=THREE.PCFSoftShadowMap
@@ -24,7 +25,7 @@ renderer.outputColorSpace=THREE.SRGBColorSpace
 renderer.toneMapping=THREE.ACESFilmicToneMapping
 renderer.toneMappingExposure=1.08
 scene.add(new THREE.HemisphereLight(0xddeaff,0x34404a,2.0))
-const sun=new THREE.DirectionalLight(0xffe4c2,3.1);sun.position.set(-65,100,35);sun.castShadow=true;sun.shadow.mapSize.set(2048,2048);scene.add(sun)
+const sun=new THREE.DirectionalLight(0xffe4c2,3.1);sun.position.set(-65,100,35);sun.castShadow=true;sun.shadow.mapSize.set(mobileRender?1024:2048,mobileRender?1024:2048);scene.add(sun)
 const mat=(color,roughness=.7,metalness=0)=>new THREE.MeshStandardMaterial({color,roughness,metalness})
 const roadMat=mat(0x252a31,.95), lineMat=mat(0xe9edf0,.6), grassMat=mat(0x465c4a,1), barrierMat=mat(0x87919a,.72,.45)
 // A continuous ribbon road follows a broad S-curve through the mountain pass.
@@ -125,8 +126,10 @@ async function loadVehicle(spec){
     const node=model.getObjectByName(name)
     if(node){node.rotation.order='YXZ';wheels.push({node,front,baseY:node.rotation.y,side:name.endsWith('FR')||name.endsWith('RR')})}
   }
+  model.updateMatrixWorld(true)
+  const wheelRadii=wheels.map(w=>{const b=new THREE.Box3().setFromObject(w.node),s=b.getSize(new THREE.Vector3());return Math.max(s.y,s.z)*.5}).filter(r=>Number.isFinite(r)&&r>.08)
   model.userData.wheels=wheels
-  model.userData.wheelRadius=.36
+  model.userData.wheelRadius=wheelRadii.length?THREE.MathUtils.clamp(wheelRadii.reduce((a,b)=>a+b,0)/wheelRadii.length,.18,.75):.36
   if(wheels.length!==4) console.warn('Expected four wheel nodes for',spec.name,'found',wheels.length)
   return model
 }
@@ -210,5 +213,5 @@ function cameraUpdate(dt){
 let last=performance.now()
 function frame(now){requestAnimationFrame(frame);const dt=Math.min((now-last)/1000,.04);last=now;update(dt);cameraUpdate(dt);renderer.render(scene,camera)}
 requestAnimationFrame(frame)
-addEventListener('resize',()=>{camera.aspect=innerWidth/innerHeight;camera.updateProjectionMatrix();renderer.setSize(innerWidth,innerHeight);renderer.setPixelRatio(Math.min(devicePixelRatio,1.75))})
+addEventListener('resize',()=>{camera.aspect=innerWidth/innerHeight;camera.updateProjectionMatrix();renderer.setSize(innerWidth,innerHeight);renderer.setPixelRatio(Math.min(devicePixelRatio,mobileRender?1.25:1.75))})
 $('garage-screen').classList.remove('hidden')
