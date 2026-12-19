@@ -109,7 +109,8 @@ const required = [
   ['visible live contact sample count', 'samples '],
   ['visible active vehicle telemetry state', "(driving?'ACTIVE':'IDLE')"],
   ['measured wheel position calibration applies per-corner correction', 'const calibratedTrackWidth=(frontTrackWidth+rearTrackWidth)*.5'],
-  ['wheel alignment correction is bounded and reported', 'maxAlignmentCorrection=+maxAlignmentCorrection.toFixed(4)']
+  ['wheel alignment correction is measured and reported', 'w.alignmentCorrection=+correction.toFixed(4)'],
+  ['wheel alignment correction maximum is reported', 'maxAlignmentCorrection=+maxAlignmentCorrection.toFixed(4)']
 ]
 const missing = required.filter(([, token]) => !source.includes(token)).map(([label]) => label)
 const assets = [...source.matchAll(/asset:'\.\/assets\/cars\/([^']+\.glb)'/g)].map(match => match[1])
