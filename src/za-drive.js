@@ -1,13 +1,14 @@
 import * as THREE from 'three'
+import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js'
 
 const CARS = [
-  {name:'911 CARRERA S',brand:'PORSCHE',model:'CARRERA S',class:'SPORTS COUPE',power:443,top:308,accel:12.8,mass:1.0,color:0xcbd2db,shape:'coupe'},
-  {name:'REVUELTO',brand:'LAMBORGHINI',model:'REVUELTO',class:'HYBRID SUPERSPORT',power:1001,top:350,accel:17.2,mass:.94,color:0xe8b52e,shape:'wedge'},
-  {name:'720S',brand:'MCLAREN',model:'720S',class:'SUPERCAR',power:710,top:341,accel:16.2,mass:.92,color:0xb8c6d3,shape:'wedge'},
-  {name:'911 GT3 RS',brand:'PORSCHE',model:'GT3 RS',class:'TRACK WEAPON',power:518,top:296,accel:13.4,mass:.98,color:0xd9dce1,shape:'track'},
-  {name:'DEFENDER',brand:'LAND ROVER',model:'DEFENDER 110',class:'PERFORMANCE SUV',power:395,top:210,accel:7.2,mass:1.28,color:0x6d8276,shape:'suv'},
-  {name:'AMG GT',brand:'MERCEDES-AMG',model:'GT 63',class:'GRAND TOURER',power:577,top:315,accel:10.8,mass:1.12,color:0x202a38,shape:'gt'},
-  {name:'G-WAGON',brand:'MERCEDES-BENZ',model:'G 63',class:'LUXURY 4X4',power:577,top:240,accel:8.2,mass:1.42,color:0x7b1f2a,shape:'box'}
+  {name:'911 CARRERA S',brand:'PORSCHE',model:'CARRERA S',class:'SPORTS COUPE',power:443,top:308,accel:12.8,mass:1.0,color:0xcbd2db,shape:'coupe',asset:'https://vinish-models.pages.dev/sports-cars/mid-engine-sports-coupe.glb'},
+  {name:'REVUELTO',brand:'LAMBORGHINI',model:'REVUELTO',class:'HYBRID SUPERSPORT',power:1001,top:350,accel:17.2,mass:.94,color:0xe8b52e,shape:'wedge',asset:'https://vinish-models.pages.dev/supercars/wedge-supercar.glb'},
+  {name:'720S',brand:'MCLAREN',model:'720S',class:'SUPERCAR',power:710,top:341,accel:16.2,mass:.92,color:0xb8c6d3,shape:'wedge',asset:'https://vinish-models.pages.dev/supercars/electric-hypercar.glb'},
+  {name:'911 GT3 RS',brand:'PORSCHE',model:'GT3 RS',class:'TRACK WEAPON',power:518,top:296,accel:13.4,mass:.98,color:0xd9dce1,shape:'track',asset:'https://vinish-models.pages.dev/supercars/gt-race-supercar.glb'},
+  {name:'DEFENDER',brand:'LAND ROVER',model:'DEFENDER 110',class:'PERFORMANCE SUV',power:395,top:210,accel:7.2,mass:1.28,color:0x6d8276,shape:'suv',asset:'https://vinish-models.pages.dev/supercars/super-suv.glb'},
+  {name:'AMG GT',brand:'MERCEDES-AMG',model:'GT 63',class:'GRAND TOURER',power:577,top:315,accel:10.8,mass:1.12,color:0x202a38,shape:'gt',asset:'https://vinish-models.pages.dev/supercars/v12-grand-tourer.glb'},
+  {name:'G-WAGON',brand:'MERCEDES-BENZ',model:'G 63',class:'LUXURY 4X4',power:577,top:240,accel:8.2,mass:1.42,color:0x7b1f2a,shape:'box',asset:'https://vinish-models.pages.dev/supercars/super-suv.glb'}
 ]
 const $=id=>document.getElementById(id)
 const scene=new THREE.Scene()
@@ -101,82 +102,50 @@ for(let i=0;i<100;i++){
   const cap=new THREE.Mesh(new THREE.BoxGeometry(.24,.13,.14),mat(0xe5e8eb));cap.position.y=1.15;post.add(cap)
   post.position.set(x,roadHeight(z),z);post.userData.side=side;scene.add(post);roadside.push(post)
 }
-function makeCar(spec){
-  const root=new THREE.Group(), paint=mat(spec.color,.24,.68), dark=mat(0x10151c,.32,.2), glass= new THREE.MeshPhysicalMaterial({color:0x172c3c,roughness:.13,metalness:.38,transparent:true,opacity:.9}), rubber=mat(0x090b0e,.95), rim=mat(0x9aa4ad,.22,.85), lamp=new THREE.MeshStandardMaterial({color:0xddeeff,emissive:0xa6cfff,emissiveIntensity:1.7})
-  const add=(geo,material,x,y,z,cast=true)=>{const m=new THREE.Mesh(geo,material);m.position.set(x,y,z);m.castShadow=cast;m.receiveShadow=true;root.add(m);return m}
-  const suv=spec.shape==='suv'||spec.shape==='box', length=suv?4.55:4.35,width=suv?1.92:1.96,height=suv?1.15:.67
-  const base=add(new THREE.BoxGeometry(width,height,length),paint,0,.72,0)
-  base.scale.z=1
-  if(!suv){
-    const hood=add(new THREE.BoxGeometry(width*.94,.19,length*.34),paint,0,1.05,-length*.3)
-    hood.rotation.x=-.025
-    const cabinGeo=new THREE.CylinderGeometry(width*.39,width*.49,suv?1.2:.88,4,1,false,0,Math.PI)
-    const cabin=add(new THREE.BoxGeometry(width*.78,.72,length*.47),glass,0,1.37,.05);cabin.scale.set(1,1,.96)
-    const roof=add(new THREE.BoxGeometry(width*.7,.1,length*.36),paint,0,1.77,.12)
-  }else{
-    add(new THREE.BoxGeometry(width*.83,.92,length*.48),glass,0,1.72,.08)
-    add(new THREE.BoxGeometry(width*.82,.12,length*.45),paint,0,2.22,.08)
-  }
-  add(new THREE.BoxGeometry(width*.98,.16,.22),dark,0,.48,-length*.48)
-  add(new THREE.BoxGeometry(width*.98,.13,.2),dark,0,.48,length*.48)
-  for(const side of [-1,1]){
-    add(new THREE.BoxGeometry(.07,.13,.52),lamp,side*(width*.42),.82,-length*.49)
-    add(new THREE.BoxGeometry(.07,.13,.48),mat(0xe22b35,.4),side*(width*.42),.8,length*.49)
-    for(const z of [-length*.32,length*.32]){
-      const wheel=new THREE.Group();wheel.position.set(side*(width*.51),.48,z);wheel.userData.front=z<0;root.add(wheel)
-      const tire=new THREE.Mesh(new THREE.CylinderGeometry(.43,.43,.27,24),rubber);tire.rotation.z=Math.PI/2;wheel.add(tire)
-      const disc=new THREE.Mesh(new THREE.CylinderGeometry(.27,.27,.282,20),rim);disc.rotation.z=Math.PI/2;wheel.add(disc)
-      const hub=new THREE.Mesh(new THREE.CylinderGeometry(.09,.09,.29,16),dark);hub.rotation.z=Math.PI/2;wheel.add(hub)
-      wheel.userData.spin=true
-    }
-  }
-  // Model-specific exterior details: aero, lighting, glass and trim.
-  const frontZ=-length*.5, rearZ=length*.5
-  add(new THREE.BoxGeometry(width*.58,.22,.10),dark,0,.62,frontZ-.035)
-  add(new THREE.BoxGeometry(width*.72,.10,.12),dark,0,.52,rearZ+.025)
-  for(const side of [-1,1]){
-    add(new THREE.BoxGeometry(.13,.16,length*.58),dark,side*(width*.49),.48,0)
-    const mirror=add(new THREE.BoxGeometry(.20,.12,.25),paint,side*(width*.51),1.43,-.52)
-    mirror.rotation.y=side*.16
-    add(new THREE.BoxGeometry(.025,.045,.17),lamp,side*(width*.615),1.44,-.52,false)
-    // Side glass inserts make the cabin read as a designed vehicle rather than a single block.
-    if(!suv){
-      const sideGlass=add(new THREE.BoxGeometry(.025,.35,length*.30),glass,side*(width*.397),1.39,.12,false)
-      sideGlass.rotation.z=side*.035
-    }
-  }
-  // Front lighting and rear light bar are deliberately separate from the body paint.
-  for(const side of [-1,1]){
-    const head=add(new THREE.BoxGeometry(.34,.075,.045),lamp,side*width*.30,.91,frontZ-.075,false)
-    head.rotation.y=side*.08
-    add(new THREE.BoxGeometry(.30,.09,.055),mat(0xff2637,.35),side*width*.31,.88,rearZ+.075,false)
-    add(new THREE.CylinderGeometry(.075,.075,.16,12),dark,side*.48,.43,rearZ+.09)
-  }
-  if(spec.shape==='wedge'){
-    add(new THREE.BoxGeometry(width*.78,.11,.72),paint,0,1.08,-.72)
-    add(new THREE.BoxGeometry(width*.72,.08,.28),dark,0,.47,frontZ-.12)
-    for(const side of [-1,1]) add(new THREE.BoxGeometry(.10,.22,.52),dark,side*.76,.62,-.55)
-  } else if(spec.shape==='track'){
-    add(new THREE.BoxGeometry(width*.82,.13,.82),paint,0,1.08,-.72)
-    add(new THREE.BoxGeometry(width*.9,.12,.42),dark,0,.49,frontZ-.12)
-    for(const side of [-1,1]) add(new THREE.BoxGeometry(.12,.28,.68),dark,side*.82,.62,-.5)
-  } else if(spec.shape==='suv'||spec.shape==='box'){
-    add(new THREE.BoxGeometry(width*.72,.12,.12),dark,0,1.24,frontZ-.06)
-    add(new THREE.BoxGeometry(width*.82,.14,.16),dark,0,.45,rearZ+.05)
-  }
-    if(spec.shape==='track'||spec.shape==='gt'){
-    const wing=add(new THREE.BoxGeometry(width*.8,.08,.32),dark,0,1.5,length*.48)
-    const a=add(new THREE.BoxGeometry(.07,.55,.07),dark,-width*.32,1.25,length*.4)
-    const b=a.clone();b.position.x=width*.32;root.add(b)
-  }
-  root.userData.wheels=root.children.filter(x=>x.userData.spin)
-  root.userData.paint=paint
-  return root
+const modelLoader=new GLTFLoader()
+const modelCache=new Map()
+async function loadVehicle(spec){
+  if(!modelCache.has(spec.asset)) modelCache.set(spec.asset,modelLoader.loadAsync(spec.asset))
+  const gltf=await modelCache.get(spec.asset)
+  const model=gltf.scene.clone(true)
+  model.traverse(node=>{
+    if(!node.isMesh)return
+    node.castShadow=true;node.receiveShadow=true
+    if(node.material){node.material=node.material.clone();node.material.envMapIntensity=1}
+  })
+  const bounds=new THREE.Box3().setFromObject(model),size=bounds.getSize(new THREE.Vector3()),center=bounds.getCenter(new THREE.Vector3())
+  const scale=4.55/Math.max(size.z,.001)
+  model.scale.setScalar(scale)
+  model.position.set(-center.x*scale,-bounds.min.y*scale,-center.z*scale)
+  model.userData.wheels=[]
+  model.traverse(node=>{
+    const n=node.name.toLowerCase()
+    if(n.includes('wheel_')||n==='wheel'||n.startsWith('wheel')) model.userData.wheels.push({node,front:n.includes('_f')||n.includes('front')})
+  })
+  return model
 }
 const carAnchor=new THREE.Group();scene.add(carAnchor)
 let selected=0,carMesh=null,driving=false,paused=false,speed=0,positionX=0,steer=0,distance=0,cameraMode=0,boostCharge=100
 const keys=new Set(),touch={left:false,right:false,gas:false,brake:false,boost:false}
-function selectCar(index){selected=index;const spec=CARS[index];if(carMesh)carAnchor.remove(carMesh);carMesh=makeCar(spec);carAnchor.add(carMesh);$('hud-model').textContent=spec.name;document.querySelectorAll('.car-card').forEach((c,i)=>c.classList.toggle('selected',i===index));$('start-drive').disabled=false;$('start-drive').textContent='START DRIVE';}
+let selectionToken=0
+async function selectCar(index){
+  selected=index;const token=++selectionToken,spec=CARS[index]
+  if(carMesh){carAnchor.remove(carMesh);carMesh=null}
+  $('hud-model').textContent=spec.name
+  document.querySelectorAll('.car-card').forEach((c,i)=>c.classList.toggle('selected',i===index))
+  $('start-drive').disabled=true;$('start-drive').textContent='LOADING 3D MODEL…'
+  try{
+    const model=await loadVehicle(spec)
+    if(token!==selectionToken)return
+    carMesh=model;carAnchor.add(carMesh)
+    $('start-drive').disabled=false;$('start-drive').textContent='START DRIVE'
+  }catch(error){
+    console.error('Vehicle model failed to load:',spec.name,error)
+    if(token!==selectionToken)return
+    $('start-drive').disabled=true;$('start-drive').textContent='MODEL UNAVAILABLE'
+    toast('Could not load this vehicle model')
+  }
+}
 CARS.forEach((c,i)=>{const b=document.createElement('button');b.className='car-card'+(i===0?' selected':'');b.innerHTML='<span class="car-number">0'+(i+1)+'</span><span class="car-swatch" style="--paint:#'+c.color.toString(16).padStart(6,'0')+'"></span><span class="car-info"><b>'+c.name+'</b><small>'+c.brand+' · '+c.class+'</small><small>'+c.power+' HP · '+c.top+' KM/H</small></span><span class="car-arrow">↗</span>';b.addEventListener('click',()=>selectCar(i));$('car-list').append(b)})
 selectCar(0)
 function start(){driving=true;paused=false;$('garage-screen').classList.add('hidden');$('pause-screen').classList.add('hidden');$('hud').classList.remove('hidden');if(matchMedia('(pointer:coarse)').matches)$('touch-controls').classList.remove('hidden');toast('Drive safe. Find your line.')}
