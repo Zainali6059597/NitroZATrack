@@ -1,0 +1,29 @@
+import fs from 'node:fs'
+
+const path = process.argv[2]
+if (!path) throw new Error('Usage: validate-drive.mjs <source-file>')
+const source = fs.readFileSync(path, 'utf8')
+const required = [
+  ['four-corner wheel aliases', "key:'FL'"],
+  ['front-right wheel alias', "key:'FR'"],
+  ['rear-left wheel alias', "key:'RL'"],
+  ['rear-right wheel alias', "key:'RR'"],
+  ['geometry-derived local spin axis', 'const spinAxis=new THREE.Vector3'],
+  ['unique four-wheel rig validation', 'wheelRigValid=wheels.length===4'],
+  ['aligned suspension baseline', 'w.basePosition.copy(targetWorld)'],
+  ['quaternion wheel spin', 'setFromAxisAngle(w.spinAxis,w.spinAngle)'],
+  ['bounded suspension travel', 'w.suspensionOffset=THREE.MathUtils.damp'],
+  ['road-edge recovery force', 'edgeDepth=Math.max(0,Math.abs(positionX)-6.1)'],
+  ['progressive off-road speed cap', 'offroadBlend>.5?Math.min'],
+  ['vehicle-specific off-road grip', 'THREE.MathUtils.lerp(1,.48*(spec.offroad||1),offroadBlend)']
+]
+const missing = required.filter(([, token]) => !source.includes(token)).map(([label]) => label)
+const assets = [...source.matchAll(/asset:'\.\/assets\/cars\/([^']+\.glb)'/g)].map(match => match[1])
+if (assets.length !== 7) missing.push(`seven vehicle asset profiles (found ${assets.length})`)
+if (source.includes('w.node.rotation.x+=roll')) missing.push('legacy fixed-X wheel rotation removed')
+if (missing.length) {
+  console.error('ZA Racing validation FAILED:')
+  for (const item of missing) console.error(' - ' + item)
+  process.exit(1)
+}
+console.log(`ZA Racing validation PASS: ${required.length} physics/rig checks, ${assets.length} vehicle profiles.`)
