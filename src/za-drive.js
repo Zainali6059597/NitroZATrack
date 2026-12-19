@@ -57,17 +57,19 @@ for(const side of [-1,1]){
   const rail=new THREE.Mesh(new THREE.TubeGeometry(new THREE.CatmullRomCurve3(points),roadSteps,.13,7,false),barrierMat)
   rail.castShadow=true;roadGroup.add(rail);rails.push(rail)
 }
+const dashGroup=new THREE.Group();scene.add(dashGroup)
 const dashes=[]
 for(let z=-20;z>-1780;z-=18){
   const d=new THREE.Mesh(new THREE.BoxGeometry(.14,.035,7),lineMat)
   d.position.set(roadCenterX(z),roadHeight(z)+.035,z)
   d.rotation.y=Math.atan2(roadCenterX(z+1)-roadCenterX(z-1),2)
-  scene.add(d);dashes.push(d)
+  dashGroup.add(d);dashes.push(d)
 }
 const mountainMat=[mat(0x52636c,1),mat(0x65746d,1),mat(0x46575d,1)]
+const mountainGroup=new THREE.Group();scene.add(mountainGroup)
 for(let i=0;i<90;i++){
   const side=i%2?1:-1, z=-35-(i*37)%1660, x=side*(34+(i*29)%110), h=18+(i*17)%76, r=18+(i*11)%43
-  const m=new THREE.Mesh(new THREE.ConeGeometry(r,h,5+(i%3)),mountainMat[i%3]);m.position.set(x,h/2-1,z);m.rotation.y=(i%7)*.3;m.castShadow=true;scene.add(m)
+  const m=new THREE.Mesh(new THREE.ConeGeometry(r,h,5+(i%3)),mountainMat[i%3]);m.position.set(x,h/2-1,z);m.rotation.y=(i%7)*.3;m.castShadow=true;mountainGroup.add(m)
 }
 // Low-poly alpine pines and roadside rock formations add depth without heavy assets.
 const sceneryGroup=new THREE.Group();scene.add(sceneryGroup)
@@ -95,13 +97,14 @@ for(let i=0;i<52;i++){
   rock.rotation.set(i*.31,i*.73,i*.19);rock.userData.side=side;rock.userData.offset=offset
   sceneryGroup.add(rock)
 }
+const roadsideGroup=new THREE.Group();scene.add(roadsideGroup)
 const roadside=[]
 for(let i=0;i<100;i++){
   const side=i%2?1:-1,z=-24-i*17,x=roadCenterX(z)+side*(9.2+(i%5)*.25)
   const post=new THREE.Group()
   const pole=new THREE.Mesh(new THREE.CylinderGeometry(.055,.08,1.2,6),barrierMat);pole.position.y=.6;post.add(pole)
   const cap=new THREE.Mesh(new THREE.BoxGeometry(.24,.13,.14),mat(0xe5e8eb));cap.position.y=1.15;post.add(cap)
-  post.position.set(x,roadHeight(z),z);post.userData.side=side;scene.add(post);roadside.push(post)
+  post.position.set(x,roadHeight(z),z);post.userData.side=side;roadsideGroup.add(post);roadside.push(post)
 }
 const modelLoader=new GLTFLoader()
 const modelCache=new Map()
@@ -133,6 +136,16 @@ async function loadVehicle(spec){
   if(wheels.length!==4) console.warn('Expected four wheel nodes for',spec.name,'found',wheels.length)
   return model
 }
+const showroom=new THREE.Group();scene.add(showroom)
+const showroomBase=new THREE.Mesh(new THREE.CylinderGeometry(5.2,5.2,.34,64),new THREE.MeshStandardMaterial({color:0x151d28,metalness:.72,roughness:.32}))
+showroomBase.position.y=-.42;showroomBase.receiveShadow=true;showroom.add(showroomBase)
+const showroomRing=new THREE.Mesh(new THREE.TorusGeometry(4.85,.045,10,96),new THREE.MeshStandardMaterial({color:0xe33b4b,emissive:0x6c101b,metalness:.65,roughness:.28}))
+showroomRing.rotation.x=Math.PI/2;showroomRing.position.y=-.22;showroom.add(showroomRing)
+const showroomHalo=new THREE.Mesh(new THREE.TorusGeometry(5.25,.018,8,96),new THREE.MeshStandardMaterial({color:0x5c8fbb,emissive:0x18334d,metalness:.5,roughness:.3}))
+showroomHalo.rotation.x=Math.PI/2;showroomHalo.position.y=-.24;showroom.add(showroomHalo)
+const showroomWorld=[ground,roadGroup,mountainGroup,sceneryGroup,dashGroup,roadsideGroup]
+function setShowroom(active){showroom.visible=active;showroomWorld.forEach(o=>o.visible=!active);scene.background.set(active?0x090d14:0x9db4c8);scene.fog.color.set(active?0x090d14:0x9db4c8);scene.fog.near=active?35:100;scene.fog.far=active?100:520}
+setShowroom(true)
 const carAnchor=new THREE.Group();scene.add(carAnchor)
 let selected=0,carMesh=null,driving=false,paused=false,speed=0,positionX=0,steer=0,distance=0,cameraMode=0,boostCharge=100
 const keys=new Set(),touch={left:false,right:false,gas:false,brake:false,boost:false}
@@ -157,10 +170,10 @@ async function selectCar(index){
 }
 CARS.forEach((c,i)=>{const b=document.createElement('button');b.className='car-card'+(i===0?' selected':'');b.innerHTML='<span class="car-number">0'+(i+1)+'</span><span class="car-swatch" style="--paint:#'+c.color.toString(16).padStart(6,'0')+'"></span><span class="car-info"><b>'+c.name+'</b><small>'+c.brand+' · '+c.class+'</small><small>'+c.power+' HP · '+c.top+' KM/H</small></span><span class="car-arrow">↗</span>';b.addEventListener('click',()=>selectCar(i));$('car-list').append(b)})
 selectCar(0)
-function start(){driving=true;paused=false;$('garage-screen').classList.add('hidden');$('pause-screen').classList.add('hidden');$('hud').classList.remove('hidden');if(matchMedia('(pointer:coarse)').matches)$('touch-controls').classList.remove('hidden');toast('Drive safe. Find your line.')}
+function start(){driving=true;paused=false;setShowroom(false);$('garage-screen').classList.add('hidden');$('pause-screen').classList.add('hidden');$('hud').classList.remove('hidden');if(matchMedia('(pointer:coarse)').matches)$('touch-controls').classList.remove('hidden');toast('Drive safe. Find your line.')}
 $('start-drive').addEventListener('click',start)
 $('resume-drive').addEventListener('click',()=>{paused=false;$('pause-screen').classList.add('hidden');$('hud').classList.remove('hidden')})
-$('back-garage').addEventListener('click',()=>{paused=false;driving=false;$('pause-screen').classList.add('hidden');$('hud').classList.add('hidden');$('touch-controls').classList.add('hidden');$('garage-screen').classList.remove('hidden')})
+$('back-garage').addEventListener('click',()=>{paused=false;driving=false;setShowroom(true);$('pause-screen').classList.add('hidden');$('hud').classList.add('hidden');$('touch-controls').classList.add('hidden');$('garage-screen').classList.remove('hidden')})
 function pause(){if(!driving)return;paused=!paused;$('pause-screen').classList.toggle('hidden',!paused);$('hud').classList.toggle('hidden',paused)}
 function toast(msg){$('toast').textContent=msg;$('toast').classList.add('show');setTimeout(()=>$('toast').classList.remove('show'),1900)}
 function reset(){speed=0;positionX=0;distance=0;carAnchor.position.x=0;toast('Vehicle reset')}
@@ -204,6 +217,7 @@ function update(dt){
  $('gear').textContent=speed<1?'N':speed<45?'1':speed<85?'2':speed<135?'3':speed<190?'4':speed<245?'5':'6'
 }
 function cameraUpdate(dt){
+ if(!driving){carAnchor.rotation.y+=dt*.22;camera.position.lerp(new THREE.Vector3(6.8,3.1,7.4),1-Math.exp(-dt*2.6));camera.lookAt(carAnchor.position.x,.85,0);return}
  const target=new THREE.Vector3(carAnchor.position.x,carAnchor.position.y+1.0,0)
  const modes=[new THREE.Vector3(0,4.2,9.7),new THREE.Vector3(0,1.48,-.72),new THREE.Vector3(0,6.2,15)]
  camera.position.lerp(target.clone().add(modes[cameraMode]),1-Math.exp(-dt*(cameraMode===1?7:3.2)))
