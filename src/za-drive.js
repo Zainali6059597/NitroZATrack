@@ -273,6 +273,11 @@ async function loadVehicle(spec){
     const frontVerticalSpread=Math.abs(front[0].p.y-front[1].p.y),rearVerticalSpread=Math.abs(rear[0].p.y-rear[1].p.y)
     const alignmentValid=trackWidthSpread<.14&&wheelbaseSpread<.12&&axleCenterOffset<trackWidth*.12&&frontVerticalSpread<Math.max(frontRadius*.22,.04)&&rearVerticalSpread<Math.max(rearRadius*.22,.04)
     model.userData.measuredWheelLayout={trackWidth:+trackWidth.toFixed(3),wheelbase:+wheelbaseMeasured.toFixed(3),frontAxleZ:+mean(front).toFixed(3),rearAxleZ:+mean(rear).toFixed(3),frontRadius:+frontRadius.toFixed(3),rearRadius:+rearRadius.toFixed(3),cornerPositions,trackRatio:+trackRatio.toFixed(3),wheelbaseRatio:+wheelbaseRatio.toFixed(3),radiusSpread:+radiusSpread.toFixed(3),frontTrackWidth:+frontTrackWidth.toFixed(3),rearTrackWidth:+rearTrackWidth.toFixed(3),trackWidthSpread:+trackWidthSpread.toFixed(3),leftWheelbase:+leftWheelbase.toFixed(3),rightWheelbase:+rightWheelbase.toFixed(3),wheelbaseSpread:+wheelbaseSpread.toFixed(3),axleCenterOffset:+axleCenterOffset.toFixed(3),frontVerticalSpread:+frontVerticalSpread.toFixed(3),rearVerticalSpread:+rearVerticalSpread.toFixed(3),sideOrderValid,axleOrderValid,geometryScaleValid,radiusConsistencyValid,alignmentValid,valid:sideOrderValid&&axleOrderValid&&geometryScaleValid&&radiusConsistencyValid&&alignmentValid}
+    const meanX=items=>items.reduce((sum,o)=>sum+o.p.x,0)/Math.max(items.length,1),meanY=items=>items.reduce((sum,o)=>sum+o.p.y,0)/Math.max(items.length,1)
+    const calibratedTrackWidth=(frontTrackWidth+rearTrackWidth)*.5
+    let maxAlignmentCorrection=0
+    for(const {w,p} of measured){const axle=w.front?front:rear,target=p.clone();target.x=meanX(axle)+w.sideSign*calibratedTrackWidth*.5;target.y=meanY(axle);target.z=mean(axle);maxAlignmentCorrection=Math.max(maxAlignmentCorrection,p.distanceTo(target));w.node.parent.updateWorldMatrix(true,false);w.node.parent.worldToLocal(target);w.node.position.copy(target);w.node.updateWorldMatrix(true,false);w.alignmentCorrection:+p.distanceTo(target).toFixed(4)}
+    model.userData.measuredWheelLayout.maxAlignmentCorrection=+maxAlignmentCorrection.toFixed(4)
     for(const {w} of measured){w.basePosition.copy(w.node.position);w.basePositionY=w.node.position.y}
   }
   model.updateMatrixWorld(true)
