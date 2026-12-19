@@ -14,3 +14,6 @@
 /* Surface and drift telemetry */
 .drive-telemetry{align-self:flex-start;display:flex;flex-direction:column;gap:7px;width:min(210px,42vw);font-size:9px;letter-spacing:1.5px;color:#e1e7ee;text-shadow:0 2px 8px #000}.drive-telemetry #surface-state{font-weight:800;color:#8de0b0}.drive-telemetry #surface-state.offroad{color:#ff9b63}.drive-telemetry #distance{color:#c0cad5}.drift-meter{height:4px;background:#ffffff40;width:100%;overflow:hidden}.drift-meter i{display:block;height:100%;width:0;background:linear-gradient(90deg,#5b9ee8,#f04a58);transition:width .08s linear}.drive-telemetry small{font-size:7px;letter-spacing:2px;color:#aab5c2}
 @media(max-width:850px){.drive-telemetry{width:145px;gap:5px;font-size:8px}}
+
+/* Accessible in-game quick actions */
+.hud-actions{display:flex;gap:7px;align-items:center}.hud-actions button{border:1px solid #ffffff45;background:#0a1019b8;color:#f5f7fb;padding:9px 12px;font:700 8px Arial,sans-serif;letter-spacing:1.3px;cursor:pointer;backdrop-filter:blur(8px)}.hud-actions button:active{background:#e33b4b}@media(max-width:850px){.hud-bottom{align-items:flex-end}.hud-bottom>span:first-child{max-width:38%;line-height:1.6}.hud-actions button{padding:10px 9px;font-size:7px}}
