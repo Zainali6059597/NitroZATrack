@@ -122,9 +122,10 @@ for(let i=0;i<100;i++){
 const modelLoader=new GLTFLoader()
 const modelCache=new Map()
 const wheelAuditRegistry=new Map()
-if(typeof window!=='undefined')window.__ZA_WHEEL_AUDIT__=wheelAuditRegistry
-const auditPanel=document.createElement('section');auditPanel.id='za-wheel-audit';auditPanel.style.cssText='position:fixed;z-index:30;right:12px;bottom:12px;width:min(390px,calc(100vw - 24px));max-height:42vh;overflow:auto;padding:10px 12px;background:rgba(8,12,19,.94);border:1px solid #34516d;border-radius:10px;color:#e9f2ff;font:11px/1.45 ui-monospace,monospace;box-shadow:0 8px 28px #0008;';auditPanel.innerHTML='<div style="display:flex;gap:6px;align-items:center;justify-content:space-between;flex-wrap:wrap"><b>WHEEL RIG AUDIT · 7 ASSETS</b><span style="display:flex;gap:5px"><button id="za-audit-run" type="button" style="background:#1c4161;color:white;border:1px solid #4d83a9;border-radius:6px;padding:5px 8px;font:inherit">RUN ALL 7</button><button id="za-audit-export" type="button" style="background:#182b3c;color:#bfe2ff;border:1px solid #41627c;border-radius:6px;padding:5px 8px;font:inherit" disabled>EXPORT JSON</button></span></div><pre id="za-audit-output" style="white-space:pre-wrap;overflow-wrap:anywhere;margin:8px 0 0">No models audited yet.</pre>';document.body.append(auditPanel)
-const auditOutput=document.getElementById('za-audit-output'),auditRun=document.getElementById('za-audit-run'),auditExport=document.getElementById('za-audit-export')
+const wheelContactTelemetry={updatedAt:null,wheels:[],summary:{grounded:0,airborne:0,compressed:0,rebounding:0}}
+if(typeof window!=='undefined'){window.__ZA_WHEEL_AUDIT__=wheelAuditRegistry;window.__ZA_WHEEL_CONTACT__=wheelContactTelemetry}
+const auditPanel=document.createElement('section');auditPanel.id='za-wheel-audit';auditPanel.style.cssText='position:fixed;z-index:30;right:12px;bottom:12px;width:min(390px,calc(100vw - 24px));max-height:42vh;overflow:auto;padding:10px 12px;background:rgba(8,12,19,.94);border:1px solid #34516d;border-radius:10px;color:#e9f2ff;font:11px/1.45 ui-monospace,monospace;box-shadow:0 8px 28px #0008;';auditPanel.innerHTML='<div style="display:flex;gap:6px;align-items:center;justify-content:space-between;flex-wrap:wrap"><b>WHEEL RIG AUDIT · 7 ASSETS</b><span style="display:flex;gap:5px"><button id="za-audit-run" type="button" style="background:#1c4161;color:white;border:1px solid #4d83a9;border-radius:6px;padding:5px 8px;font:inherit">RUN ALL 7</button><button id="za-audit-export" type="button" style="background:#182b3c;color:#bfe2ff;border:1px solid #41627c;border-radius:6px;padding:5px 8px;font:inherit" disabled>EXPORT JSON</button></span></div><div id="za-contact-telemetry" style="margin-top:8px;padding:7px 8px;border:1px solid #29465c;border-radius:6px;background:#0d1a27;color:#b9d8ef">CONTACT TELEMETRY · waiting for vehicle</div><pre id="za-audit-output" style="white-space:pre-wrap;overflow-wrap:anywhere;margin:8px 0 0">No models audited yet.</pre>';document.body.append(auditPanel)
+const auditOutput=document.getElementById('za-audit-output'),auditRun=document.getElementById('za-audit-run'),auditExport=document.getElementById('za-audit-export'),contactTelemetryOutput=document.getElementById('za-contact-telemetry')
 let wheelAuditRunId=0,auditRunning=false
 function wheelAuditSnapshot(){const models=CARS.map(spec=>{const record=wheelAuditRegistry.get(spec.name);return record?{name:spec.name,...record}:{name:spec.name,asset:spec.asset,status:'not-run',valid:false,error:null,found:[],missing:['FL','FR','RL','RR'],wheels:[]}});const completedAssets=models.filter(m=>m.status==='success'||m.status==='failed').length,successfulAssets=models.filter(m=>m.status==='success').length,failedAssets=models.filter(m=>m.status==='failed').length;return {schema:'za-racing-wheel-audit/v2',generatedAt:new Date().toISOString(),runId:wheelAuditRunId,expectedAssets:CARS.length,completedAssets,successfulAssets,failedAssets,complete:completedAssets===CARS.length,models}}
 function renderWheelAudit(){const snapshot=wheelAuditSnapshot();auditExport.disabled=auditRunning||!snapshot.complete;auditOutput.textContent=snapshot.models.map(r=>{const status=r.status||'not-run';return r.name+' · '+status.toUpperCase()+(r.valid?' · RIG PASS':' · RIG CHECK')+(r.error?' · '+r.error:'')+(r.found?.length?' · '+r.found.join(','):'')+' · missing: '+((r.missing||[]).join(',')||'none')+(r.wheels?.length?'\\n'+r.wheels.map(w=>w.corner+' '+w.node+' axis '+w.axis+' ['+w.spinAxis.join(',')+'] r='+w.radius+' pos='+w.x+','+w.y+','+w.z+' '+w.method).join('\\n'):'')}).join('\\n\\n')}
@@ -441,7 +442,7 @@ function update(dt){
  carAnchor.rotation.y=curveHeading-steer*.065*speedFactor
  const roadRoll=roadBank(trackZ)
  carAnchor.rotation.z=THREE.MathUtils.damp(carAnchor.rotation.z,roadRoll-steer*.028*speedFactor-Math.sign(lateralVelocity)*Math.min(.075,Math.abs(lateralVelocity)*.014)*(spec.roll||1),4.2,dt)
- const bodyPitch=THREE.MathUtils.clamp((gas?1:0)-(brake?1:0),-1,1)*Math.min(.025,Math.abs(speed)/4200)
+ const bodyPitch=THREE.MathUtils.clamp((gas?1:0)-(brake?1:0),-1,1)*Math.min(.045,Math.abs(speed)/2400)
  carAnchor.rotation.x=THREE.MathUtils.damp(carAnchor.rotation.x,bodyPitch,4.5,dt)
  carAnchor.position.y=roadHeight(trackZ)+(spec.ride||0)+Math.sin(distance*.42)*Math.min(.035,Math.abs(speed)/2600)
  carMesh.userData.wheels.forEach(w=>w.node.position.copy(w.basePosition))
@@ -463,9 +464,11 @@ function update(dt){
    const suspensionFrequency=THREE.MathUtils.clamp(Math.sqrt(spec.spring||1)*12,8,16)
    const suspensionDamping=THREE.MathUtils.clamp(spec.damping||1,.72,1.4)
    const contactLoad=THREE.MathUtils.clamp(1+Math.abs(lateralVelocity)*.012+Math.abs(speed)*.0007,.9,1.45)
-   return {w,wheelWorld,desired:THREE.MathUtils.clamp(desired*contactLoad,-w.suspensionTravel,w.suspensionTravel),frequency:suspensionFrequency,damping:suspensionDamping}
+   const loadedDesired=THREE.MathUtils.clamp(desired*contactLoad,-w.suspensionTravel,w.suspensionTravel)
+   return {w,wheelWorld,desired:loadedDesired,rawContactError:contactError,contactLoad,frequency:suspensionFrequency,damping:suspensionDamping}
  })
- wheelTargets.forEach(({w,wheelWorld,desired,frequency,damping})=>{
+ const contactFrame=[]
+ wheelTargets.forEach(({w,wheelWorld,desired,rawContactError,contactLoad,frequency,damping})=>{
    const springAcceleration=(desired-w.suspensionOffset)*frequency*frequency-2*damping*frequency*w.suspensionVelocity
    w.suspensionVelocity=THREE.MathUtils.clamp(w.suspensionVelocity+springAcceleration*dt,-4.5,4.5)
    w.suspensionOffset=THREE.MathUtils.clamp(w.suspensionOffset+w.suspensionVelocity*dt,-w.suspensionTravel,w.suspensionTravel)
@@ -473,7 +476,15 @@ function update(dt){
    const targetWorld=wheelWorld.clone();targetWorld.y+=w.suspensionOffset
    w.node.parent.updateWorldMatrix(true,false)
    w.node.parent.worldToLocal(targetWorld);w.node.position.copy(targetWorld)
+   const travelRatio=w.suspensionOffset/Math.max(w.suspensionTravel,.001)
+   const grounded=Math.abs(rawContactError)<=w.suspensionTravel*1.08
+   const state={corner:(w.front?'F':'R')+(w.side?'R':'L'),grounded,contactError:+rawContactError.toFixed(4),travel:+w.suspensionOffset.toFixed(4),travelRatio:+travelRatio.toFixed(3),travelLimit:w.suspensionTravel,velocity:+w.suspensionVelocity.toFixed(3),load:+contactLoad.toFixed(3),state:!grounded?'AIRBORNE':travelRatio>.68?'COMPRESSED':travelRatio<-.68?'DROOP':w.suspensionVelocity<-.22?'REBOUND':w.suspensionVelocity>.22?'COMPRESSION':'SETTLED'}
+   contactFrame.push(state)
  })
+ wheelContactTelemetry.updatedAt=performance.now()
+ wheelContactTelemetry.wheels=contactFrame
+ wheelContactTelemetry.summary={grounded:contactFrame.filter(w=>w.grounded).length,airborne:contactFrame.filter(w=>!w.grounded).length,compressed:contactFrame.filter(w=>w.state==='COMPRESSED').length,rebounding:contactFrame.filter(w=>w.state==='REBOUND').length}
+ contactTelemetryOutput.textContent='CONTACT · '+wheelContactTelemetry.summary.grounded+'/4 GROUNDED · '+wheelContactTelemetry.summary.airborne+' AIRBORNE · '+wheelContactTelemetry.summary.compressed+' COMPRESSED · '+wheelContactTelemetry.summary.rebounding+' REBOUND\\n'+contactFrame.map(w=>w.corner+' '+w.state+' · travel '+w.travelRatio+' · load '+w.load).join('  |  ')
  const travelStep=speed*dt/3.6;distance+=Math.abs(travelStep);trackTravel+=travelStep
  dashes.forEach(d=>{d.position.z+=travelStep;if(d.position.z>12)d.position.z-=1800;if(d.position.z< -1800)d.position.z+=1800;const localZ=d.position.z-roadOffset;d.position.x=roadCenterX(localZ);d.position.y=roadHeight(localZ)+.035;d.rotation.y=Math.atan2(roadCenterX(localZ+1)-roadCenterX(localZ-1),2);d.rotation.z=roadBank(localZ)})
  roadside.forEach(p=>{p.position.z+=travelStep;if(p.position.z>20)p.position.z-=1800;if(p.position.z< -1800)p.position.z+=1800;const localZ=p.position.z-roadOffset;p.position.x=roadCenterX(localZ)+p.userData.side*9.5;p.position.y=roadHeight(localZ)})
