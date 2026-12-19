@@ -26,14 +26,41 @@ scene.add(new THREE.HemisphereLight(0xddeaff,0x34404a,2.0))
 const sun=new THREE.DirectionalLight(0xffe4c2,3.1);sun.position.set(-65,100,35);sun.castShadow=true;sun.shadow.mapSize.set(2048,2048);scene.add(sun)
 const mat=(color,roughness=.7,metalness=0)=>new THREE.MeshStandardMaterial({color,roughness,metalness})
 const roadMat=mat(0x252a31,.95), lineMat=mat(0xe9edf0,.6), grassMat=mat(0x465c4a,1), barrierMat=mat(0x87919a,.72,.45)
-const ground=new THREE.Mesh(new THREE.PlaneGeometry(1600,1800),grassMat);ground.rotation.x=-Math.PI/2;ground.position.set(0,-.12,-650);ground.receiveShadow=true;scene.add(ground)
-const road=new THREE.Mesh(new THREE.PlaneGeometry(15,1800),roadMat);road.rotation.x=-Math.PI/2;road.position.set(0,0,-650);road.receiveShadow=true;scene.add(road)
-const edgeL=new THREE.Mesh(new THREE.BoxGeometry(.16,.025,1800),lineMat);edgeL.position.set(-7.15,.025,-650);scene.add(edgeL)
-const edgeR=edgeL.clone();edgeR.position.x=7.15;scene.add(edgeR)
-const dashes=[]
-for(let z=-20;z>-1780;z-=18){const d=new THREE.Mesh(new THREE.BoxGeometry(.14,.028,8),lineMat);d.position.set(0,.028,z);scene.add(d);dashes.push(d)}
+// A continuous ribbon road follows a broad S-curve through the mountain pass.
+const roadCenterX=z=>22*Math.sin(z/235)+7*Math.sin(z/91)
+const roadHeight=z=>.65*Math.sin(z/190)+.22*Math.sin(z/57)
+const ground=new THREE.Mesh(new THREE.PlaneGeometry(1900,2100),grassMat);ground.rotation.x=-Math.PI/2;ground.position.set(0,-.2,-820);ground.receiveShadow=true;scene.add(ground)
+const roadVertices=[],roadIndices=[],edgePoints=[[],[]]
+const roadSteps=420,roadStart=24,roadEnd=-1800,roadWidth=15
+for(let i=0;i<=roadSteps;i++){
+  const z=roadStart+(roadEnd-roadStart)*i/roadSteps,x=roadCenterX(z),y=roadHeight(z)
+  roadVertices.push(x-roadWidth/2,y,z,x+roadWidth/2,y,z)
+  edgePoints[0].push(new THREE.Vector3(x-roadWidth/2,y+.035,z))
+  edgePoints[1].push(new THREE.Vector3(x+roadWidth/2,y+.035,z))
+  if(i<roadSteps){const a=i*2;roadIndices.push(a,a+1,a+2,a+1,a+3,a+2)}
+}
+const roadGeometry=new THREE.BufferGeometry()
+roadGeometry.setAttribute('position',new THREE.Float32BufferAttribute(roadVertices,3))
+roadGeometry.setIndex(roadIndices);roadGeometry.computeVertexNormals()
+const road=new THREE.Mesh(roadGeometry,roadMat);road.receiveShadow=true;scene.add(road)
+for(const points of edgePoints){
+  const edgeCurve=new THREE.CatmullRomCurve3(points)
+  const edge=new THREE.Mesh(new THREE.TubeGeometry(edgeCurve,roadSteps,.065,6,false),lineMat)
+  scene.add(edge)
+}
 const rails=[]
-for(const x of [-7.8,7.8]){const rail=new THREE.Mesh(new THREE.BoxGeometry(.22,.7,1800),barrierMat);rail.position.set(x,.35,-650);rail.castShadow=true;scene.add(rail);rails.push(rail)}
+for(const side of [-1,1]){
+  const points=edgePoints[side===-1?0:1].map(p=>new THREE.Vector3(p.x+side*.68,p.y+.65,p.z))
+  const rail=new THREE.Mesh(new THREE.TubeGeometry(new THREE.CatmullRomCurve3(points),roadSteps,.13,7,false),barrierMat)
+  rail.castShadow=true;scene.add(rail);rails.push(rail)
+}
+const dashes=[]
+for(let z=-20;z>-1780;z-=18){
+  const d=new THREE.Mesh(new THREE.BoxGeometry(.14,.035,7),lineMat)
+  d.position.set(roadCenterX(z),roadHeight(z)+.035,z)
+  d.rotation.y=Math.atan2(roadCenterX(z+1)-roadCenterX(z-1),2)
+  scene.add(d);dashes.push(d)
+}
 const mountainMat=[mat(0x52636c,1),mat(0x65746d,1),mat(0x46575d,1)]
 for(let i=0;i<90;i++){
   const side=i%2?1:-1, z=-35-(i*37)%1660, x=side*(34+(i*29)%110), h=18+(i*17)%76, r=18+(i*11)%43
@@ -41,11 +68,11 @@ for(let i=0;i<90;i++){
 }
 const roadside=[]
 for(let i=0;i<100;i++){
-  const side=i%2?1:-1,z=-24-i*17,x=side*(10.5+(i%5)*.35)
+  const side=i%2?1:-1,z=-24-i*17,x=roadCenterX(z)+side*(9.2+(i%5)*.25)
   const post=new THREE.Group()
   const pole=new THREE.Mesh(new THREE.CylinderGeometry(.055,.08,1.2,6),barrierMat);pole.position.y=.6;post.add(pole)
   const cap=new THREE.Mesh(new THREE.BoxGeometry(.24,.13,.14),mat(0xe5e8eb));cap.position.y=1.15;post.add(cap)
-  post.position.set(x,0,z);scene.add(post);roadside.push(post)
+  post.position.set(x,roadHeight(z),z);scene.add(post);roadside.push(post)
 }
 function makeCar(spec){
   const root=new THREE.Group(), paint=mat(spec.color,.24,.68), dark=mat(0x10151c,.32,.2), glass= new THREE.MeshPhysicalMaterial({color:0x172c3c,roughness:.13,metalness:.38,transparent:true,opacity:.9}), rubber=mat(0x090b0e,.95), rim=mat(0x9aa4ad,.22,.85), lamp=new THREE.MeshStandardMaterial({color:0xddeeff,emissive:0xa6cfff,emissiveIntensity:1.7})
@@ -127,8 +154,8 @@ function update(dt){
  carAnchor.rotation.z=-steer*.035*speedFactor
  carMesh.userData.wheels.forEach(w=>{w.rotation.x-=speed*dt*1.65;if(w.userData.front)w.rotation.y=steer*.32})
  distance+=speed*dt/3.6
- dashes.forEach(d=>{d.position.z+=speed*dt/3.6;if(d.position.z>12)d.position.z-=1800})
- roadside.forEach(p=>{p.position.z+=speed*dt/3.6;if(p.position.z>20)p.position.z-=1700})
+ dashes.forEach(d=>{d.position.z+=speed*dt/3.6;if(d.position.z>12)d.position.z-=1800;d.position.x=roadCenterX(d.position.z);d.position.y=roadHeight(d.position.z)+.035;d.rotation.y=Math.atan2(roadCenterX(d.position.z+1)-roadCenterX(d.position.z-1),2)})
+ roadside.forEach(p=>{p.position.z+=speed*dt/3.6;if(p.position.z>20)p.position.z-=1700;p.position.x=roadCenterX(p.position.z)+(p.position.x<roadCenterX(p.position.z)?-9.5:9.5);p.position.y=roadHeight(p.position.z)})
  $('speed').textContent=String(Math.round(speed)).padStart(3,'0')
  $('gear').textContent=speed<1?'N':speed<45?'1':speed<85?'2':speed<135?'3':speed<190?'4':speed<245?'5':'6'
 }
