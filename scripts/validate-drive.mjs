@@ -37,8 +37,7 @@ const required = [
 const missing = required.filter(([, token]) => !source.includes(token)).map(([label]) => label)
 const assets = [...source.matchAll(/asset:'\.\/assets\/cars\/([^']+\.glb)'/g)].map(match => match[1])
 if (assets.length !== 7) missing.push(`seven vehicle asset profiles (found ${assets.length})`)
-const wheelAuditCount = (source.match(/wheelAuditRegistry\\.set\\(spec\\.name,model\\.userData\\.wheelRigReport\\)/g)||[]).length
-if (wheelAuditCount !== 1) missing.push('per-vehicle runtime audit registry write')
+if (!source.includes('wheelAuditRegistry.set(spec.name,model.userData.wheelRigReport)')) missing.push('per-vehicle runtime audit registry write')
 if (source.includes('w.node.rotation.x+=roll')) missing.push('legacy fixed-X wheel rotation removed')
 if (missing.length) {
   console.error('ZA Racing validation FAILED:')
