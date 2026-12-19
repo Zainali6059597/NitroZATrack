@@ -2,13 +2,13 @@ import * as THREE from 'three'
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js'
 
 const CARS = [
-  {name:'911 CARRERA S',brand:'PORSCHE',model:'CARRERA S',class:'SPORTS COUPE',power:443,top:308,accel:12.8,mass:1.0,grip:1.08,color:0xcbd2db,asset:'./assets/cars/rear-engine-sports-coupe.glb'},
-  {name:'REVUELTO',brand:'LAMBORGHINI',model:'REVUELTO',class:'HYBRID SUPERSPORT',power:1001,top:350,accel:17.2,mass:.94,grip:1.02,color:0xe8b52e,asset:'./assets/cars/mid-engine-supercar.glb'},
-  {name:'720S',brand:'MCLAREN',model:'720S',class:'SUPERCAR',power:710,top:341,accel:16.2,mass:.92,grip:1.04,color:0xb8c6d3,asset:'./assets/cars/hypercar.glb'},
-  {name:'911 GT3 RS',brand:'PORSCHE',model:'GT3 RS',class:'TRACK WEAPON',power:518,top:296,accel:13.4,mass:.98,grip:1.16,color:0xd9dce1,asset:'./assets/cars/track-day-coupe.glb'},
-  {name:'DEFENDER',brand:'LAND ROVER',model:'DEFENDER 110',class:'PERFORMANCE SUV',power:395,top:210,accel:7.2,mass:1.28,grip:.84,color:0x6d8276,asset:'./assets/cars/boxy-off-roader.glb'},
-  {name:'AMG GT',brand:'MERCEDES-AMG',model:'GT 63',class:'GRAND TOURER',power:577,top:315,accel:10.8,mass:1.12,grip:.98,color:0x202a38,asset:'./assets/cars/grand-tourer.glb'},
-  {name:'G-WAGON',brand:'MERCEDES-BENZ',model:'G 63',class:'LUXURY 4X4',power:577,top:240,accel:8.2,mass:1.42,grip:.78,color:0x7b1f2a,asset:'./assets/cars/ranger-4x4.glb'}
+  {name:'911 CARRERA S',brand:'PORSCHE',model:'CARRERA S',class:'SPORTS COUPE',power:443,top:308,accel:12.8,mass:1.0,grip:1.08,wheelbase:2.45,stance:1.92,ride:0.04,color:0xcbd2db,asset:'./assets/cars/rear-engine-sports-coupe.glb'},
+  {name:'REVUELTO',brand:'LAMBORGHINI',model:'REVUELTO',class:'HYBRID SUPERSPORT',power:1001,top:350,accel:17.2,mass:.94,grip:1.02,wheelbase:2.62,stance:2.04,ride:0.02,color:0xe8b52e,asset:'./assets/cars/mid-engine-supercar.glb'},
+  {name:'720S',brand:'MCLAREN',model:'720S',class:'SUPERCAR',power:710,top:341,accel:16.2,mass:.92,grip:1.04,wheelbase:2.58,stance:2.00,ride:0.015,color:0xb8c6d3,asset:'./assets/cars/hypercar.glb'},
+  {name:'911 GT3 RS',brand:'PORSCHE',model:'GT3 RS',class:'TRACK WEAPON',power:518,top:296,accel:13.4,mass:.98,grip:1.16,wheelbase:2.48,stance:2.02,ride:0.01,color:0xd9dce1,asset:'./assets/cars/track-day-coupe.glb'},
+  {name:'DEFENDER',brand:'LAND ROVER',model:'DEFENDER 110',class:'PERFORMANCE SUV',power:395,top:210,accel:7.2,mass:1.28,grip:.84,wheelbase:2.78,stance:1.98,ride:0.16,color:0x6d8276,asset:'./assets/cars/boxy-off-roader.glb'},
+  {name:'AMG GT',brand:'MERCEDES-AMG',model:'GT 63',class:'GRAND TOURER',power:577,top:315,accel:10.8,mass:1.12,grip:.98,wheelbase:2.70,stance:2.00,ride:0.07,color:0x202a38,asset:'./assets/cars/grand-tourer.glb'},
+  {name:'G-WAGON',brand:'MERCEDES-BENZ',model:'G 63',class:'LUXURY 4X4',power:577,top:240,accel:8.2,mass:1.42,grip:.78,wheelbase:2.85,stance:2.02,ride:0.19,color:0x7b1f2a,asset:'./assets/cars/ranger-4x4.glb'}
 ]
 const $=id=>document.getElementById(id)
 const scene=new THREE.Scene()
@@ -28,20 +28,22 @@ scene.add(new THREE.HemisphereLight(0xddeaff,0x34404a,2.0))
 const sun=new THREE.DirectionalLight(0xffe4c2,3.1);sun.position.set(-65,100,35);sun.castShadow=true;sun.shadow.mapSize.set(mobileRender?1024:2048,mobileRender?1024:2048);sun.shadow.camera.left=-95;sun.shadow.camera.right=95;sun.shadow.camera.top=90;sun.shadow.camera.bottom=-90;sun.shadow.camera.near=1;sun.shadow.camera.far=260;sun.shadow.bias=-.00025;sun.shadow.normalBias=.035;scene.add(sun)
 const skyFill=new THREE.DirectionalLight(0x9cc9ef,.8);skyFill.position.set(55,35,-90);scene.add(skyFill)
 const roadFill=new THREE.DirectionalLight(0xffffff,.35);roadFill.position.set(0,18,30);scene.add(roadFill)
+scene.add(new THREE.HemisphereLight(0xb8d7f2,0x5c665d,.42))
 const mat=(color,roughness=.7,metalness=0)=>new THREE.MeshStandardMaterial({color,roughness,metalness})
 const roadMat=mat(0x252a31,.95), lineMat=mat(0xe9edf0,.6), grassMat=mat(0x465c4a,1), barrierMat=mat(0x87919a,.72,.45)
 // A continuous ribbon road follows a broad S-curve through the mountain pass.
 const roadCenterX=z=>22*Math.sin(z*Math.PI*2/1800)+7*Math.sin(z*Math.PI*4/1800)
 const roadHeight=z=>.65*Math.sin(z*Math.PI*2/1800)+.22*Math.sin(z*Math.PI*4/1800)
+const roadBank=z=>THREE.MathUtils.clamp(-Math.atan2(roadCenterX(z+2)-2*roadCenterX(z)+roadCenterX(z-2),4)*.9,-.105,.105)
 const ground=new THREE.Mesh(new THREE.PlaneGeometry(1900,2100),grassMat);ground.rotation.x=-Math.PI/2;ground.position.set(0,-.2,-820);ground.receiveShadow=true;scene.add(ground)
 const roadGroup=new THREE.Group();scene.add(roadGroup)
 const roadVertices=[],roadIndices=[],edgePoints=[[],[]]
 const roadSteps=600,roadStart=24,roadEnd=-1800,roadWidth=15
 for(let i=0;i<=roadSteps;i++){
-  const z=roadStart+(roadEnd-roadStart)*i/roadSteps,x=roadCenterX(z),y=roadHeight(z)
-  roadVertices.push(x-roadWidth/2,y,z,x+roadWidth/2,y,z)
-  edgePoints[0].push(new THREE.Vector3(x-roadWidth/2,y+.035,z))
-  edgePoints[1].push(new THREE.Vector3(x+roadWidth/2,y+.035,z))
+  const z=roadStart+(roadEnd-roadStart)*i/roadSteps,x=roadCenterX(z),y=roadHeight(z),bank=roadBank(z),half=roadWidth/2,edgeY=half*Math.sin(bank)
+  roadVertices.push(x-half,y-edgeY,z,x+half,y+edgeY,z)
+  edgePoints[0].push(new THREE.Vector3(x-half,y-edgeY+.035,z))
+  edgePoints[1].push(new THREE.Vector3(x+half,y+edgeY+.035,z))
   if(i<roadSteps){const a=i*2;roadIndices.push(a,a+1,a+2,a+1,a+3,a+2)}
 }
 const roadGeometry=new THREE.BufferGeometry()
@@ -67,6 +69,7 @@ for(let z=-20;z>-1780;z-=18){
   d.rotation.y=Math.atan2(roadCenterX(z+1)-roadCenterX(z-1),2)
   dashGroup.add(d);dashes.push(d)
 }
+const snowMat=mat(0xcbd4d7,.95)
 const mountainMat=[mat(0x52636c,1),mat(0x65746d,1),mat(0x46575d,1)]
 const mountainGroup=new THREE.Group();scene.add(mountainGroup)
 for(let i=0;i<110;i++){
@@ -77,7 +80,7 @@ for(let i=0;i<110;i++){
 // Low-poly alpine pines and roadside rock formations add depth without heavy assets.
 const sceneryGroup=new THREE.Group();scene.add(sceneryGroup)
 const pineTrunk=mat(0x493b30,.98),pineDark=mat(0x203b35,1),pineLight=mat(0x345247,1),rockMat=mat(0x626b70,1)
-const cliffMat=mat(0x3d4b50,1),snowMat=mat(0xcbd4d7,.95)
+const cliffMat=mat(0x3d4b50,1)
 const trunkGeo=new THREE.CylinderGeometry(.16,.23,1.8,6)
 const pineGeoA=new THREE.ConeGeometry(1.55,3.4,6),pineGeoB=new THREE.ConeGeometry(1.18,2.8,6),pineGeoC=new THREE.ConeGeometry(.82,2.2,6)
 const rockGeo=new THREE.IcosahedronGeometry(1,0)
@@ -101,6 +104,11 @@ for(let i=0;i<52;i++){
   rock.rotation.set(i*.31,i*.73,i*.19);rock.userData.side=side;rock.userData.offset=offset
   sceneryGroup.add(rock)
 }
+const terrainDetailGroup=new THREE.Group();scene.add(terrainDetailGroup)
+const detailGeo=new THREE.IcosahedronGeometry(1,0),detailMat=mat(0x77817e,1)
+const terrainDetails=new THREE.InstancedMesh(detailGeo,detailMat,260),detailDummy=new THREE.Object3D()
+for(let i=0;i<260;i++){const z=-18-(i*31)%1740,side=i%2?1:-1,off=25+(i*17)%100;detailDummy.position.set(roadCenterX(z)+side*off,roadHeight(z)-.15,z);detailDummy.scale.set(.7+(i%4)*.35,.25+(i%3)*.18,.9+(i%5)*.3);detailDummy.rotation.set(i*.31,i*.71,i*.17);detailDummy.updateMatrix();terrainDetails.setMatrixAt(i,detailDummy.matrix)}
+terrainDetails.instanceMatrix.needsUpdate=true;terrainDetails.receiveShadow=true;terrainDetailGroup.add(terrainDetails)
 const roadsideGroup=new THREE.Group();scene.add(roadsideGroup)
 const roadside=[]
 for(let i=0;i<100;i++){
@@ -134,9 +142,10 @@ async function loadVehicle(spec){
   const bounds=new THREE.Box3().setFromObject(model)
   const size=bounds.getSize(new THREE.Vector3())
   const center=bounds.getCenter(new THREE.Vector3())
-  const scale=4.55/Math.max(size.z,.001)
-  model.scale.setScalar(scale)
-  model.position.set(-center.x*scale,-bounds.min.y*scale,-center.z*scale)
+  const targetLength=spec.wheelbase*1.82,targetWidth=spec.stance*1.04,targetHeight=spec.ride>.12?2.05:1.48
+  const scaleZ=targetLength/Math.max(size.z,.001),scaleX=targetWidth/Math.max(size.x,.001),scaleY=targetHeight/Math.max(size.y,.001)
+  model.scale.set(scaleX,scaleY,scaleZ)
+  model.position.set(-center.x*scaleX,-bounds.min.y*scaleY,-center.z*scaleZ)
   model.rotation.y=Math.PI
   const wheels=[]
   for(const [name,front] of [['Wheel_FL',true],['Wheel_FR',true],['Wheel_RL',false],['Wheel_RR',false]]){
@@ -146,6 +155,7 @@ async function loadVehicle(spec){
   model.updateMatrixWorld(true)
   const wheelRadii=wheels.map(w=>{const b=new THREE.Box3().setFromObject(w.node),s=b.getSize(new THREE.Vector3());return Math.max(s.y,s.z)*.5}).filter(r=>Number.isFinite(r)&&r>.08)
   model.userData.wheels=wheels
+  model.userData.spec=spec
   model.userData.paintMaterials=paintMaterials
   model.userData.wheelRadius=wheelRadii.length?THREE.MathUtils.clamp(wheelRadii.reduce((a,b)=>a+b,0)/wheelRadii.length,.18,.75):.36
   if(wheels.length!==4) console.warn('Expected four wheel nodes for',spec.name,'found',wheels.length)
@@ -162,7 +172,7 @@ showroomHalo.rotation.x=Math.PI/2;showroomHalo.position.y=.02;showroom.add(showr
 const showroomKey=new THREE.SpotLight(0xf0f5ff,95,35,Math.PI/4,.65,1.5);showroomKey.position.set(-4,11,7);showroomKey.target=carAnchor;showroomKey.castShadow=!mobileRender;scene.add(showroomKey)
 const showroomRim=new THREE.PointLight(0x2869ad,28,18,2);showroomRim.position.set(5,4,-3);scene.add(showroomRim)
 const showroomRed=new THREE.PointLight(0xe33b4b,17,14,2);showroomRed.position.set(-5,2,-2);scene.add(showroomRed)
-const showroomWorld=[ground,roadGroup,mountainGroup,sceneryGroup,dashGroup,roadsideGroup]
+const showroomWorld=[ground,roadGroup,mountainGroup,sceneryGroup,terrainDetailGroup,dashGroup,roadsideGroup]
 function setShowroom(active){showroom.visible=active;showroomWorld.forEach(o=>o.visible=!active);scene.background.set(active?0x090d14:0x9db4c8);scene.fog.color.set(active?0x090d14:0x9db4c8);scene.fog.near=active?35:100;scene.fog.far=active?100:520}
 setShowroom(true)
 let selected=0,carMesh=null,driving=false,paused=false,speed=0,positionX=0,lateralVelocity=0,steer=0,distance=0,trackTravel=0,cameraMode=0,boostCharge=100,offroad=false,driftAmount=0
@@ -299,9 +309,10 @@ function update(dt){
  const curveHeading=-Math.atan2(roadCenterX(trackZ-1)-roadCenterX(trackZ+1),2)
  carAnchor.rotation.y=curveHeading-steer*.065*speedFactor
  carAnchor.rotation.z=THREE.MathUtils.damp(carAnchor.rotation.z,-steer*.035*speedFactor-Math.sign(lateralVelocity)*Math.min(.085,Math.abs(lateralVelocity)*.018),5,dt)
- const suspensionTravel=Math.sin(distance*.42)*Math.min(.045,Math.abs(speed)/2200)+Math.sin(distance*.13)*Math.min(.025,Math.abs(lateralVelocity)*.025)
- carAnchor.position.y=roadHeight(trackZ)+suspensionTravel
- carMesh.userData.wheels.forEach((w,i)=>{const roll=speed*dt/3.6/carMesh.userData.wheelRadius;w.node.rotation.x+=(w.side?-roll:roll);if(w.front)w.node.rotation.y=w.baseY+steer*.32;w.node.position.y=w.basePositionY+Math.sin(distance*.42+i*.8)*Math.min(.018,Math.abs(speed)/5000)})
+ const bodyPitch=THREE.MathUtils.clamp((gas?1:0)-(brake?1:0),-1,1)*Math.min(.025,Math.abs(speed)/4200)
+ carAnchor.rotation.x=THREE.MathUtils.damp(carAnchor.rotation.x,bodyPitch,4.5,dt)
+ carAnchor.position.y=roadHeight(trackZ)+(spec.ride||0)+Math.sin(distance*.42)*Math.min(.035,Math.abs(speed)/2600)
+ carMesh.userData.wheels.forEach((w,i)=>{const roll=speed*dt/3.6/carMesh.userData.wheelRadius;w.node.rotation.x+=w.side?-roll:roll;if(w.front)w.node.rotation.y=w.baseY+steer*.32;const bump=Math.sin(distance*.34+i*Math.PI/2)*Math.min(.035,Math.abs(speed)/1800);w.node.position.y=w.basePositionY+bump+(w.front?bodyPitch:-bodyPitch)*.45})
  const travelStep=speed*dt/3.6;distance+=Math.abs(travelStep);trackTravel+=travelStep
  dashes.forEach(d=>{d.position.z+=travelStep;if(d.position.z>12)d.position.z-=1800;if(d.position.z< -1800)d.position.z+=1800;const localZ=d.position.z-roadOffset;d.position.x=roadCenterX(localZ);d.position.y=roadHeight(localZ)+.035;d.rotation.y=Math.atan2(roadCenterX(localZ+1)-roadCenterX(localZ-1),2)})
  roadside.forEach(p=>{p.position.z+=travelStep;if(p.position.z>20)p.position.z-=1800;if(p.position.z< -1800)p.position.z+=1800;const localZ=p.position.z-roadOffset;p.position.x=roadCenterX(localZ)+p.userData.side*9.5;p.position.y=roadHeight(localZ)})
@@ -324,5 +335,6 @@ function cameraUpdate(dt){
 let last=performance.now()
 function frame(now){requestAnimationFrame(frame);const dt=Math.min((now-last)/1000,.04);last=now;update(dt);cameraUpdate(dt);renderer.render(scene,camera)}
 requestAnimationFrame(frame)
-addEventListener('resize',()=>{camera.aspect=innerWidth/innerHeight;camera.updateProjectionMatrix();renderer.setSize(innerWidth,innerHeight);renderer.setPixelRatio(Math.min(devicePixelRatio,mobileRender?1.25:1.75))})
+addEventListener('resize',()=>{camera.aspect=innerWidth/innerHeight;camera.updateProjectionMatrix();renderer.setSize(innerWidth,innerHeight);renderer.setPixelRatio(Math.min(devicePixelRatio,mobileRender?1.15:1.5))})
+document.addEventListener('visibilitychange',()=>{last=performance.now();if(document.hidden&&audioContext)audioContext.suspend().catch(()=>{})})
 $('garage-screen').classList.remove('hidden')
