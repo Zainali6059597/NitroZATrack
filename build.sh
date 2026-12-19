@@ -49,7 +49,7 @@ overlay = r"""
  document.getElementById('za-garage').addEventListener('click',()=>{guide.hidden=true;garage.hidden=false;});
  document.getElementById('za-settings').addEventListener('click',()=>{garage.hidden=true;guide.hidden=false;});
  shell.querySelectorAll('[data-close]').forEach(b=>b.addEventListener('click',close));
- document.getElementById('za-drive').addEventListener('click',()=>{shell.classList.add('za-exit');setTimeout(()=>shell.remove(),420);});
+ document.getElementById('za-drive').addEventListener('click',()=>{location.href='./za-drive.html';});
  document.addEventListener('keydown',e=>{if(e.key==='Escape'&&!garage.hidden||e.key==='Escape'&&!guide.hidden)close();});
 })();
 </script>
@@ -115,6 +115,11 @@ menu = p.read_text()
 menu = menu.replace("lobby:'Private drive'", "lobby:'Z.A Racing'")
 p.write_text(menu)
 PY
+
+cp "$ROOT/za-drive.html" "$SRC/za-drive.html"
+cp "$ROOT/vite.config.js" "$SRC/vite.config.js"
+cp "$ROOT/src/za-drive.js" "$SRC/src/za-drive.js"
+cp "$ROOT/src/za-drive.css" "$SRC/src/za-drive.css"
 
 npm --prefix "$SRC" ci --no-audit --no-fund
 npm --prefix "$SRC" run build
