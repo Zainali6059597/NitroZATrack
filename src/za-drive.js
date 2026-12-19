@@ -157,7 +157,7 @@ const showroomWorld=[ground,roadGroup,mountainGroup,sceneryGroup,dashGroup,roads
 function setShowroom(active){showroom.visible=active;showroomWorld.forEach(o=>o.visible=!active);scene.background.set(active?0x090d14:0x9db4c8);scene.fog.color.set(active?0x090d14:0x9db4c8);scene.fog.near=active?35:100;scene.fog.far=active?100:520}
 setShowroom(true)
 const carAnchor=new THREE.Group();scene.add(carAnchor)
-let selected=0,carMesh=null,driving=false,paused=false,speed=0,positionX=0,lateralVelocity=0,steer=0,distance=0,cameraMode=0,boostCharge=100
+let selected=0,carMesh=null,driving=false,paused=false,speed=0,positionX=0,lateralVelocity=0,steer=0,distance=0,cameraMode=0,boostCharge=100,offroad=false,driftAmount=0
 const PAINTS=[{name:'Arctic Silver',hex:0xcbd2db},{name:'Racing Red',hex:0xd92d3d},{name:'Electric Blue',hex:0x1768d5},{name:'Graphite',hex:0x252a32},{name:'Pearl White',hex:0xf0eee8},{name:'Lime',hex:0xb5d334}]
 const paintByCar=new Map()
 try{
@@ -230,7 +230,7 @@ function updateEngineAudio(){
   engineOscB.frequency.setTargetAtTime((base+rpm*175)*1.51,t,.1)
   engineGain.gain.setTargetAtTime(active?.018+rpm*.055:0,t,.12)
   windGain.gain.setTargetAtTime(active?rpm*.025:0,t,.2)
-  const slip=Math.min(1,Math.abs(lateralVelocity)*.22+(controls().hand&&speed>35?.28:0))
+  const slip=Math.min(1,driftAmount)
   skidGain.gain.setTargetAtTime(active?slip*.055:0,t,.08)
   skidFilter.frequency.setTargetAtTime(850+slip*1800,t,.1)
   engineFilter.frequency.setTargetAtTime(260+rpm*1250,t,.12)
@@ -241,7 +241,7 @@ $('resume-drive').addEventListener('click',()=>{paused=false;audioContext?.resum
 $('back-garage').addEventListener('click',()=>{paused=false;driving=false;speed=0;audioContext?.suspend().catch(()=>{});setShowroom(true);$('pause-screen').classList.add('hidden');$('hud').classList.add('hidden');$('touch-controls').classList.add('hidden');$('garage-screen').classList.remove('hidden')})
 function pause(){if(!driving)return;paused=!paused;$('pause-screen').classList.toggle('hidden',!paused);$('hud').classList.toggle('hidden',paused)}
 function toast(msg){$('toast').textContent=msg;$('toast').classList.add('show');setTimeout(()=>$('toast').classList.remove('show'),1900)}
-function reset(){speed=0;positionX=0;lateralVelocity=0;distance=0;carAnchor.position.x=0;carAnchor.rotation.z=0;toast('Vehicle reset')}
+function reset(){speed=0;positionX=0;lateralVelocity=0;distance=0;offroad=false;driftAmount=0;carAnchor.position.x=0;carAnchor.rotation.z=0;$('surface-state').textContent='ASPHALT · HIGH GRIP';$('surface-state').classList.remove('offroad');toast('Vehicle reset')}
 addEventListener('keydown',e=>{if(['ArrowUp','ArrowDown','ArrowLeft','ArrowRight','Space'].includes(e.code))e.preventDefault();keys.add(e.code);if(e.code==='Escape')pause();if(e.code==='KeyC'){cameraMode=(cameraMode+1)%3;toast(['CHASE CAMERA','HOOD CAMERA','FAR CHASE'][cameraMode])}if(e.code==='KeyR')reset()})
 addEventListener('keyup',e=>keys.delete(e.code))
 document.querySelectorAll('[data-control]').forEach(b=>{const k=b.dataset.control;const down=e=>{e.preventDefault();touch[k]=true},up=e=>{e.preventDefault();touch[k]=false};b.addEventListener('pointerdown',down);b.addEventListener('pointerup',up);b.addEventListener('pointercancel',up);b.addEventListener('lostpointercapture',up)})
@@ -255,21 +255,27 @@ function update(dt){
  const boosting=!!c.boost&&boostCharge>0&&gas
  if(boosting)boostCharge=Math.max(0,boostCharge-24*dt);else boostCharge=Math.min(100,boostCharge+9*dt)
  const boostPower=boosting?1.32:1
- speed+=((gas?spec.accel*3.15*boostPower:0)-(brake?31:0)-(speed>0?1.1+speed*.022:0))*dt
- speed=THREE.MathUtils.clamp(speed,0,spec.top*(boosting?1.12:1))
+ speed+=((gas?spec.accel*3.15*boostPower:0)-(brake?31:0)-(speed>0?1.1+speed*.022:0)-(offroad?10+speed*.11:0))*dt
+ speed=THREE.MathUtils.clamp(speed,0,offroad?Math.min(spec.top*.48,95):spec.top*(boosting?1.12:1))
  $('boost-fill').style.width=boostCharge+'%'
  $('boost-label').textContent=boosting?'BOOST ACTIVE':'BOOST'
  const turn=(c.left?-1:0)+(c.right?1:0)
  steer=THREE.MathUtils.damp(steer,turn,turn?5.5:3.1,dt)
  const speedFactor=.2+.8*Math.min(speed/110,1)
- const grip=spec.grip*(c.hand?.34:1)
+ offroad=Math.abs(positionX)>5.95
+ const surfaceGrip=offroad?.48:1
+ const grip=spec.grip*surfaceGrip*(c.hand?.34:1)
  lateralVelocity+=steer*speedFactor*(3.0/spec.mass)*dt
  lateralVelocity*=Math.exp(-(grip*2.35+Math.max(0,1-speed/220))*dt)
  if(!turn)lateralVelocity*=Math.exp(-2.8*dt)
  positionX+=lateralVelocity*dt
  if(c.hand&&speed>25)speed=Math.max(0,speed-3.8*dt)
- positionX=THREE.MathUtils.clamp(positionX,-7.1,7.1)
- if(Math.abs(positionX)>=7.05)lateralVelocity*=.25
+ if(Math.abs(positionX)>7.35){positionX=Math.sign(positionX)*7.35;lateralVelocity=-Math.sign(positionX)*Math.abs(lateralVelocity)*.32;speed=Math.max(0,speed-7*dt)}
+ positionX=THREE.MathUtils.clamp(positionX,-7.35,7.35)
+ driftAmount=THREE.MathUtils.clamp(Math.abs(lateralVelocity)*.22+(c.hand&&speed>30?.35:0),0,1)
+ $('surface-state').textContent=offroad?'OFF-ROAD · LOW GRIP':'ASPHALT · HIGH GRIP'
+ $('surface-state').classList.toggle('offroad',offroad)
+ $('drift-fill').style.width=(driftAmount*100)+'%'
  const roadOffset=distance%1800,trackZ=-roadOffset
  roadGroup.position.z=roadOffset
  sceneryGroup.position.z=roadOffset
@@ -284,6 +290,7 @@ function update(dt){
  dashes.forEach(d=>{d.position.z+=speed*dt/3.6;if(d.position.z>12)d.position.z-=1800;const trackZ=d.position.z-roadOffset;d.position.x=roadCenterX(trackZ);d.position.y=roadHeight(trackZ)+.035;d.rotation.y=Math.atan2(roadCenterX(trackZ+1)-roadCenterX(trackZ-1),2)})
  roadside.forEach(p=>{p.position.z+=speed*dt/3.6;if(p.position.z>20)p.position.z-=1800;const trackZ=p.position.z-roadOffset;p.position.x=roadCenterX(trackZ)+p.userData.side*9.5;p.position.y=roadHeight(trackZ)})
  $('speed').textContent=String(Math.round(speed)).padStart(3,'0')
+ $('distance').textContent=(distance/1000).toFixed(2)+' KM'
  $('gear').textContent=speed<1?'N':speed<45?'1':speed<85?'2':speed<135?'3':speed<190?'4':speed<245?'5':'6'
  updateEngineAudio()
 }
