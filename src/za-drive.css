@@ -8,3 +8,5 @@
 #garage-screen .car-card{background:linear-gradient(110deg,#101722ed,#101722b8);backdrop-filter:blur(8px)}
 #garage-screen .garage-bottom{max-width:760px}
 @media(max-width:850px){#garage-screen{background:linear-gradient(180deg,#070a10f2 0%,#070a10d9 55%,#070a1080 100%)}#garage-screen .car-list{grid-template-columns:repeat(2,minmax(0,1fr));max-width:none}}
+
+.paint-panel{display:flex;align-items:center;gap:14px;max-width:760px;margin-top:-7px;position:relative;z-index:2}.paint-panel>span{font-size:8px;letter-spacing:2px;color:#aab5c2;white-space:nowrap}.paint-options{display:flex;gap:8px}.paint-chip{width:25px;height:25px;border-radius:50%;background:var(--paint);border:2px solid #ffffff40;box-shadow:0 2px 8px #0008;cursor:pointer;padding:0}.paint-chip.active{outline:2px solid #f04a58;outline-offset:3px}.paint-panel>small{font-size:7px;letter-spacing:1px;color:#8996a5}@media(max-width:850px){.paint-panel{gap:10px;flex-wrap:wrap;margin:0 0 12px}.paint-chip{width:22px;height:22px}.paint-panel>small{width:100%}}
