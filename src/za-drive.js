@@ -67,6 +67,32 @@ for(let i=0;i<90;i++){
   const side=i%2?1:-1, z=-35-(i*37)%1660, x=side*(34+(i*29)%110), h=18+(i*17)%76, r=18+(i*11)%43
   const m=new THREE.Mesh(new THREE.ConeGeometry(r,h,5+(i%3)),mountainMat[i%3]);m.position.set(x,h/2-1,z);m.rotation.y=(i%7)*.3;m.castShadow=true;scene.add(m)
 }
+// Low-poly alpine pines and roadside rock formations add depth without heavy assets.
+const sceneryGroup=new THREE.Group();scene.add(sceneryGroup)
+const pineTrunk=mat(0x493b30,.98),pineDark=mat(0x203b35,1),pineLight=mat(0x345247,1),rockMat=mat(0x626b70,1)
+const trunkGeo=new THREE.CylinderGeometry(.16,.23,1.8,6)
+const pineGeoA=new THREE.ConeGeometry(1.55,3.4,6),pineGeoB=new THREE.ConeGeometry(1.18,2.8,6),pineGeoC=new THREE.ConeGeometry(.82,2.2,6)
+const rockGeo=new THREE.IcosahedronGeometry(1,0)
+for(let i=0;i<78;i++){
+  const side=i%2?1:-1,z=-42-(i*43)%1710
+  const offset=20+(i*19)%38,x=roadCenterX(z)+side*offset
+  const tree=new THREE.Group()
+  const trunk=new THREE.Mesh(trunkGeo,pineTrunk);trunk.position.y=.9;tree.add(trunk)
+  const a=new THREE.Mesh(pineGeoA,i%3===0?pineLight:pineDark);a.position.y=2.65;tree.add(a)
+  const b=new THREE.Mesh(pineGeoB,pineDark);b.position.y=4.05;tree.add(b)
+  const c=new THREE.Mesh(pineGeoC,pineLight);c.position.y=5.15;tree.add(c)
+  tree.position.set(x,roadHeight(z)-.1,z);tree.rotation.y=(i*1.7)%6.28
+  tree.scale.setScalar(.78+(i%5)*.12);tree.userData.side=side;tree.userData.offset=offset
+  sceneryGroup.add(tree)
+}
+for(let i=0;i<52;i++){
+  const side=i%2?1:-1,z=-65-(i*61)%1690,offset=13+(i*13)%16
+  const rock=new THREE.Mesh(rockGeo,rockMat)
+  rock.position.set(roadCenterX(z)+side*offset,roadHeight(z)+.1,z)
+  rock.scale.set(1.2+(i%4)*.5,.7+(i%3)*.35,1.5+(i%5)*.35)
+  rock.rotation.set(i*.31,i*.73,i*.19);rock.userData.side=side;rock.userData.offset=offset
+  sceneryGroup.add(rock)
+}
 const roadside=[]
 for(let i=0;i<100;i++){
   const side=i%2?1:-1,z=-24-i*17,x=roadCenterX(z)+side*(9.2+(i%5)*.25)
@@ -151,6 +177,7 @@ function update(dt){
  positionX=THREE.MathUtils.clamp(positionX,-7.1,7.1)
  const roadOffset=distance%1800,trackZ=-roadOffset
  roadGroup.position.z=roadOffset
+ sceneryGroup.position.z=roadOffset
  ground.position.z=roadOffset-820
  carAnchor.position.x=roadCenterX(trackZ)+positionX
  carAnchor.position.y=roadHeight(trackZ)+Math.sin(distance*.14)*.018*(speed/100)
