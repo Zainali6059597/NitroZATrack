@@ -199,7 +199,7 @@ async function loadVehicle(spec){
       spinAxis,steerAxis:new THREE.Vector3(0,1,0),spinAngle:0,
       baseQuaternion:node.quaternion.clone(),basePosition:node.position.clone(),
       basePositionY:node.position.y,suspensionOffset:0,suspensionVelocity:0,suspensionTravel:THREE.MathUtils.clamp((radius*.28+(spec.ride||0)*.16)*(spec.spring||1),.085,.235),
-      radius:THREE.MathUtils.clamp(radius,.18,.75),axisLabel:['X','Y','Z'][axisIndex],geometryValid:hasWheelGeometry,geometrySize:dims.map(value=>+value.toFixed(3))
+      radius:THREE.MathUtils.clamp(radius,.18,.75),springFrequency:THREE.MathUtils.clamp(11.5*Math.sqrt(spec.spring||1)*Math.sqrt(.36/THREE.MathUtils.clamp(radius,.18,.75)),8.5,15.5),dampingRatio:THREE.MathUtils.clamp(spec.damping||1,.72,1.4),axisLabel:['X','Y','Z'][axisIndex],geometryValid:hasWheelGeometry,geometrySize:dims.map(value=>+value.toFixed(3))
     })
   }
   // Conservative geometry fallback: require tyre-like local geometry and a plausible corner position.
@@ -241,7 +241,7 @@ async function loadVehicle(spec){
       const node=candidate.node,dimensions=candidate.dimensions,axisIndex=candidate.axisIndex
       const spinAxis=new THREE.Vector3(axisIndex===0?1:0,axisIndex===1?1:0,axisIndex===2?1:0)
       const confidence=THREE.MathUtils.clamp(1-candidate.score/1.5,0,1)
-      wheels.push({node,front:corner.front,side:corner.sideSign>0,sideSign:corner.sideSign,spinAxis,steerAxis:new THREE.Vector3(0,1,0),spinAngle:0,baseQuaternion:node.quaternion.clone(),basePosition:node.position.clone(),basePositionY:node.position.y,suspensionOffset:0,suspensionTravel:THREE.MathUtils.clamp(candidate.radius*.34*(spec.spring||1),.085,.235),radius:candidate.radius,axisLabel:['X','Y','Z'][axisIndex],geometryValid:true,geometrySize:[dimensions.x,dimensions.y,dimensions.z].map(n=>+n.toFixed(3)),inferred:true,inferenceScore:+candidate.score.toFixed(3),inferenceDistance:+candidate.distance.toFixed(3),inferenceConfidence:+confidence.toFixed(2)})
+      wheels.push({node,front:corner.front,side:corner.sideSign>0,sideSign:corner.sideSign,spinAxis,steerAxis:new THREE.Vector3(0,1,0),spinAngle:0,baseQuaternion:node.quaternion.clone(),basePosition:node.position.clone(),basePositionY:node.position.y,suspensionOffset:0,suspensionTravel:THREE.MathUtils.clamp(candidate.radius*.34*(spec.spring||1),.085,.235),radius:candidate.radius,springFrequency:THREE.MathUtils.clamp(11.5*Math.sqrt(spec.spring||1)*Math.sqrt(.36/Math.max(candidate.radius,.18)),8.5,15.5),dampingRatio:THREE.MathUtils.clamp(spec.damping||1,.72,1.4),axisLabel:['X','Y','Z'][axisIndex],geometryValid:true,geometrySize:[dimensions.x,dimensions.y,dimensions.z].map(n=>+n.toFixed(3)),inferred:true,inferenceScore:+candidate.score.toFixed(3),inferenceDistance:+candidate.distance.toFixed(3),inferenceConfidence:+confidence.toFixed(2)})
     }
   }
     model.updateMatrixWorld(true)
@@ -257,12 +257,14 @@ async function loadVehicle(spec){
     const modelBounds=new THREE.Box3().setFromObject(model),modelSizeForRig=modelBounds.getSize(new THREE.Vector3())
     const trackRatio=trackWidth/Math.max(modelSizeForRig.x,.001),wheelbaseRatio=wheelbaseMeasured/Math.max(modelSizeForRig.z,.001)
     const radii=wheels.map(w=>w.radius),radiusMin=Math.min(...radii),radiusMax=Math.max(...radii)
+    const frontRadius=front.reduce((sum,o)=>sum+o.w.radius,0)/Math.max(front.length,1),rearRadius=rear.reduce((sum,o)=>sum+o.w.radius,0)/Math.max(rear.length,1)
+    const cornerPositions=Object.fromEntries(measured.map(({w,p})=>[`${w.front?'F':'R'}${w.side?'R':'L'}`,{x:+p.x.toFixed(3),y:+p.y.toFixed(3),z:+p.z.toFixed(3)}]))
     const radiusSpread=radiusMax/Math.max(radiusMin,.001)
     const sideOrderValid=left.length===2&&right.length===2&&left.every(o=>o.p.x<0)&&right.every(o=>o.p.x>0)
     const axleOrderValid=front.length===2&&rear.length===2&&Math.abs(mean(front)-mean(rear))>modelSizeForRig.z*.22
     const geometryScaleValid=trackRatio>.25&&trackRatio<.95&&wheelbaseRatio>.25&&wheelbaseRatio<.95
     const radiusConsistencyValid=radiusSpread<1.8
-    model.userData.measuredWheelLayout={trackWidth:+trackWidth.toFixed(3),wheelbase:+wheelbaseMeasured.toFixed(3),trackRatio:+trackRatio.toFixed(3),wheelbaseRatio:+wheelbaseRatio.toFixed(3),radiusSpread:+radiusSpread.toFixed(3),sideOrderValid,axleOrderValid,geometryScaleValid,radiusConsistencyValid,valid:sideOrderValid&&axleOrderValid&&geometryScaleValid&&radiusConsistencyValid}
+    model.userData.measuredWheelLayout={trackWidth:+trackWidth.toFixed(3),wheelbase:+wheelbaseMeasured.toFixed(3),frontAxleZ:+mean(front).toFixed(3),rearAxleZ:+mean(rear).toFixed(3),frontRadius:+frontRadius.toFixed(3),rearRadius:+rearRadius.toFixed(3),cornerPositions,trackRatio:+trackRatio.toFixed(3),wheelbaseRatio:+wheelbaseRatio.toFixed(3),radiusSpread:+radiusSpread.toFixed(3),sideOrderValid,axleOrderValid,geometryScaleValid,radiusConsistencyValid,valid:sideOrderValid&&axleOrderValid&&geometryScaleValid&&radiusConsistencyValid}
     for(const {w} of measured){w.basePosition.copy(w.node.position);w.basePositionY=w.node.position.y}
   }
   model.updateMatrixWorld(true)
@@ -460,7 +462,7 @@ function update(dt){
  const wheelTargets=carMesh.userData.wheels.map((w,i)=>{
    w.spinAngle+=speed*dt/3.6/w.radius*(w.side?-1:1)
    w.node.quaternion.copy(w.baseQuaternion)
-   if(w.front){const baseSteerAngle=steer*.32;const ackermannDenominator=Math.max(.25,spec.wheelbase-Math.sign(steer)*w.sideSign*spec.stance*.5*Math.tan(Math.abs(baseSteerAngle)));const wheelSteerAngle=Math.atan(spec.wheelbase*Math.tan(baseSteerAngle)/ackermannDenominator);w.node.quaternion.multiply(new THREE.Quaternion().setFromAxisAngle(w.steerAxis,wheelSteerAngle))}
+   if(w.front){const layout=carMesh.userData.measuredWheelLayout||{},measuredWheelbase=layout.wheelbase||spec.wheelbase,measuredTrack=layout.trackWidth||spec.stance*.8,baseSteerAngle=steer*.32;const ackermannDenominator=Math.max(.25,measuredWheelbase-Math.sign(steer)*w.sideSign*measuredTrack*.5*Math.tan(Math.abs(baseSteerAngle)));const wheelSteerAngle=Math.atan(measuredWheelbase*Math.tan(baseSteerAngle)/ackermannDenominator);w.node.quaternion.multiply(new THREE.Quaternion().setFromAxisAngle(w.steerAxis,wheelSteerAngle))}
    w.node.quaternion.multiply(new THREE.Quaternion().setFromAxisAngle(w.spinAxis,w.spinAngle))
    carMesh.updateMatrixWorld(true)
    const wheelWorld=new THREE.Vector3();w.node.getWorldPosition(wheelWorld)
@@ -471,8 +473,8 @@ function update(dt){
    const antiRoll=axleMate?(w.suspensionOffset-axleMate.suspensionOffset)*.12*(spec.roll||1):0
    const contactError=wheelSurfaceY+w.radius-wheelWorld.y+roughness+(w.front?bodyPitch:-bodyPitch)*.35-antiRoll
    const desired=THREE.MathUtils.clamp(contactError,-w.suspensionTravel,w.suspensionTravel)
-   const suspensionFrequency=THREE.MathUtils.clamp(Math.sqrt(spec.spring||1)*12,8,16)
-   const suspensionDamping=THREE.MathUtils.clamp(spec.damping||1,.72,1.4)
+   const suspensionFrequency=w.springFrequency||THREE.MathUtils.clamp(Math.sqrt(spec.spring||1)*12,8,16)
+   const suspensionDamping=w.dampingRatio||THREE.MathUtils.clamp(spec.damping||1,.72,1.4)
    const contactLoad=THREE.MathUtils.clamp(1+Math.abs(lateralVelocity)*.012+Math.abs(speed)*.0007,.9,1.45)
    const loadedDesired=THREE.MathUtils.clamp(desired*contactLoad,-w.suspensionTravel,w.suspensionTravel)
    return {w,wheelWorld,desired:loadedDesired,rawContactError:contactError,contactLoad,frequency:suspensionFrequency,damping:suspensionDamping}
@@ -488,7 +490,7 @@ function update(dt){
    w.node.parent.worldToLocal(targetWorld);w.node.position.copy(targetWorld)
    const travelRatio=w.suspensionOffset/Math.max(w.suspensionTravel,.001)
    const contactResidual=rawContactError-w.suspensionOffset
-   const contactTolerance=Math.max(.035,w.radius*.12)
+   const contactTolerance=Math.max(.025,w.radius*.085)
    const grounded=Math.abs(contactResidual)<=contactTolerance
    const state={corner:(w.front?'F':'R')+(w.side?'R':'L'),grounded,contactError:+rawContactError.toFixed(4),contactResidual:+contactResidual.toFixed(4),contactTolerance:+contactTolerance.toFixed(4),travel:+w.suspensionOffset.toFixed(4),travelRatio:+travelRatio.toFixed(3),travelLimit:w.suspensionTravel,velocity:+w.suspensionVelocity.toFixed(3),load:+contactLoad.toFixed(3),state:!grounded?'AIRBORNE':travelRatio>.68?'COMPRESSED':travelRatio<-.68?'DROOP':w.suspensionVelocity<-.22?'REBOUND':w.suspensionVelocity>.22?'COMPRESSION':'SETTLED'}
    contactFrame.push(state)
