@@ -130,7 +130,41 @@ function makeCar(spec){
       wheel.userData.spin=true
     }
   }
-  if(spec.shape==='track'||spec.shape==='gt'){
+  // Model-specific exterior details: aero, lighting, glass and trim.
+  const frontZ=-length*.5, rearZ=length*.5
+  add(new THREE.BoxGeometry(width*.58,.22,.10),dark,0,.62,frontZ-.035)
+  add(new THREE.BoxGeometry(width*.72,.10,.12),dark,0,.52,rearZ+.025)
+  for(const side of [-1,1]){
+    add(new THREE.BoxGeometry(.13,.16,length*.58),dark,side*(width*.49),.48,0)
+    const mirror=add(new THREE.BoxGeometry(.20,.12,.25),paint,side*(width*.51),1.43,-.52)
+    mirror.rotation.y=side*.16
+    add(new THREE.BoxGeometry(.025,.045,.17),lamp,side*(width*.615),1.44,-.52,false)
+    // Side glass inserts make the cabin read as a designed vehicle rather than a single block.
+    if(!suv){
+      const sideGlass=add(new THREE.BoxGeometry(.025,.35,length*.30),glass,side*(width*.397),1.39,.12,false)
+      sideGlass.rotation.z=side*.035
+    }
+  }
+  // Front lighting and rear light bar are deliberately separate from the body paint.
+  for(const side of [-1,1]){
+    const head=add(new THREE.BoxGeometry(.34,.075,.045),lamp,side*width*.30,.91,frontZ-.075,false)
+    head.rotation.y=side*.08
+    add(new THREE.BoxGeometry(.30,.09,.055),mat(0xff2637,.35),side*width*.31,.88,rearZ+.075,false)
+    add(new THREE.CylinderGeometry(.075,.075,.16,12),dark,side*.48,.43,rearZ+.09)
+  }
+  if(spec.shape==='wedge'){
+    add(new THREE.BoxGeometry(width*.78,.11,.72),paint,0,1.08,-.72)
+    add(new THREE.BoxGeometry(width*.72,.08,.28),dark,0,.47,frontZ-.12)
+    for(const side of [-1,1]) add(new THREE.BoxGeometry(.10,.22,.52),dark,side*.76,.62,-.55)
+  } else if(spec.shape==='track'){
+    add(new THREE.BoxGeometry(width*.82,.13,.82),paint,0,1.08,-.72)
+    add(new THREE.BoxGeometry(width*.9,.12,.42),dark,0,.49,frontZ-.12)
+    for(const side of [-1,1]) add(new THREE.BoxGeometry(.12,.28,.68),dark,side*.82,.62,-.5)
+  } else if(spec.shape==='suv'||spec.shape==='box'){
+    add(new THREE.BoxGeometry(width*.72,.12,.12),dark,0,1.24,frontZ-.06)
+    add(new THREE.BoxGeometry(width*.82,.14,.16),dark,0,.45,rearZ+.05)
+  }
+    if(spec.shape==='track'||spec.shape==='gt'){
     const wing=add(new THREE.BoxGeometry(width*.8,.08,.32),dark,0,1.5,length*.48)
     const a=add(new THREE.BoxGeometry(.07,.55,.07),dark,-width*.32,1.25,length*.4)
     const b=a.clone();b.position.x=width*.32;root.add(b)
