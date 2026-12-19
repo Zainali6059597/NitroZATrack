@@ -148,9 +148,40 @@ async function loadVehicle(spec){
   model.position.set(-center.x*scaleX,-bounds.min.y*scaleY,-center.z*scaleZ)
   model.rotation.y=Math.PI
   const wheels=[]
-  for(const [name,front] of [['Wheel_FL',true],['Wheel_FR',true],['Wheel_RL',false],['Wheel_RR',false]]){
-    const node=model.getObjectByName(name)
-    if(node){node.rotation.order='YXZ';wheels.push({node,front,baseY:node.rotation.y,basePositionY:node.position.y,side:name.endsWith('FR')||name.endsWith('RR'),sideSign:name.endsWith('FR')||name.endsWith('RR')?1:-1})}
+  const wheelSpecs=[
+    {key:'FL',front:true,sideSign:-1,aliases:['wheelfl','wheelfrontleft','frontleftwheel','flwheel']},
+    {key:'FR',front:true,sideSign:1,aliases:['wheelfr','wheelfrontright','frontrightwheel','frwheel']},
+    {key:'RL',front:false,sideSign:-1,aliases:['wheelrl','wheelrearleft','rearleftwheel','rlwheel']},
+    {key:'RR',front:false,sideSign:1,aliases:['wheelrr','wheelrearright','rearrightwheel','rrwheel']}
+  ]
+  const normalizeWheelName=value=>String(value||'').toLowerCase().replace(/[^a-z0-9]/g,'')
+  const nodesByName=new Map()
+  model.traverse(node=>{const key=normalizeWheelName(node.name);if(key&&!nodesByName.has(key))nodesByName.set(key,node)})
+  for(const specWheel of wheelSpecs){
+    const exact=nodesByName.get('wheel'+specWheel.key.toLowerCase())
+    const node=exact||specWheel.aliases.map(alias=>nodesByName.get(alias)).find(Boolean)
+    if(!node)continue
+    node.updateWorldMatrix(true,true)
+    const inverse=node.matrixWorld.clone().invert(),localBounds=new THREE.Box3()
+    node.traverse(child=>{
+      if(!child.isMesh||!child.geometry)return
+      if(!child.geometry.boundingBox)child.geometry.computeBoundingBox()
+      if(!child.geometry.boundingBox)return
+      const relative=inverse.clone().multiply(child.matrixWorld)
+      localBounds.union(child.geometry.boundingBox.clone().applyMatrix4(relative))
+    })
+    const dimensions=localBounds.isEmpty()?new THREE.Vector3(.32,.62,.62):localBounds.getSize(new THREE.Vector3())
+    const dims=[dimensions.x,dimensions.y,dimensions.z]
+    const axisIndex=dims.indexOf(Math.min(...dims))
+    const spinAxis=new THREE.Vector3(axisIndex===0?1:0,axisIndex===1?1:0,axisIndex===2?1:0)
+    const radius=(dims.filter((_,i)=>i!==axisIndex).reduce((sum,v)=>sum+v,0)/4)
+    wheels.push({
+      node,front:specWheel.front,side:specWheel.sideSign>0,sideSign:specWheel.sideSign,
+      spinAxis,steerAxis:new THREE.Vector3(0,1,0),spinAngle:0,
+      baseQuaternion:node.quaternion.clone(),basePosition:node.position.clone(),
+      basePositionY:node.position.y,suspensionOffset:0,suspensionTravel:spec.ride>.12?.19:.105,
+      radius:THREE.MathUtils.clamp(radius,.18,.75),axisLabel:['X','Y','Z'][axisIndex]
+    })
   }
   model.updateMatrixWorld(true)
   if(wheels.length===4){
@@ -167,13 +198,16 @@ async function loadVehicle(spec){
     model.updateMatrixWorld(true)
   }
   model.updateMatrixWorld(true)
-  const wheelRadii=wheels.map(w=>{const b=new THREE.Box3().setFromObject(w.node),s=b.getSize(new THREE.Vector3());return Math.max(s.y,s.z)*.5}).filter(r=>Number.isFinite(r)&&r>.08)
   model.userData.wheels=wheels
   model.userData.spec=spec
   model.userData.paintMaterials=paintMaterials
-  model.userData.wheelRadius=wheelRadii.length?THREE.MathUtils.clamp(wheelRadii.reduce((a,b)=>a+b,0)/wheelRadii.length,.18,.75):.36
-  if(wheels.length!==4) console.warn('Expected four wheel nodes for',spec.name,'found',wheels.length)
-  else {const audit=wheels.map(w=>{const p=new THREE.Vector3();w.node.getWorldPosition(p);return {front:w.front,side:w.sideSign,x:+p.x.toFixed(2),z:+p.z.toFixed(2)}});console.info('Wheel rig audit:',spec.name,audit)}
+  model.userData.wheelRadius=wheels.length?THREE.MathUtils.clamp(wheels.reduce((sum,w)=>sum+w.radius,0)/wheels.length,.18,.75):.36
+  model.userData.wheelRigValid=wheels.length===4&&new Set(wheels.map(w=>w.node.uuid)).size===4
+  if(!model.userData.wheelRigValid)console.warn('Wheel rig incomplete for',spec.name,{found:wheels.length,expected:4})
+  else {
+    const audit=wheels.map(w=>{const p=new THREE.Vector3();w.node.getWorldPosition(p);return {corner:(w.front?'F':'R')+(w.side?'R':'L'),axis:w.axisLabel,radius:+w.radius.toFixed(2),x:+p.x.toFixed(2),z:+p.z.toFixed(2)}})
+    console.info('Wheel rig validated:',spec.name,audit)
+  }
   return model
 }
 const carAnchor=new THREE.Group();scene.add(carAnchor)
@@ -257,11 +291,14 @@ function startEngineAudio(){
 function updateEngineAudio(){
   if(!audioContext||!engineOscA)return
   const t=audioContext.currentTime,spec=CARS[selected],rpm=Math.min(1,Math.abs(speed)/spec.top)
+  const gearRatio=speed<45?1.34:speed<85?1.12:speed<135?1:speed<190?.88:speed<245?.78:.7
+  const throttle=controls().gas?1:0,load=THREE.MathUtils.clamp(rpm*gearRatio+throttle*.12,0,1.2)
   const base=spec.class.includes('SUPER')||spec.class.includes('SUPERCAR')?62:spec.class.includes('TRACK')?54:spec.class.includes('4X4')||spec.class.includes('SUV')?34:46
   const active=driving&&!paused
-  engineOscA.frequency.setTargetAtTime(base+rpm*175+(controls().gas?18:0),t,.08)
-  engineOscB.frequency.setTargetAtTime((base+rpm*175)*1.51,t,.1)
-  engineGain.gain.setTargetAtTime(active?.018+rpm*.055:0,t,.12)
+  const engineHz=base+rpm*175*gearRatio+throttle*18
+  engineOscA.frequency.setTargetAtTime(engineHz,t,.075)
+  engineOscB.frequency.setTargetAtTime(engineHz*1.51,t,.1)
+  engineGain.gain.setTargetAtTime(active?.016+load*.052:0,t,.12)
   windGain.gain.setTargetAtTime(active?rpm*.025:0,t,.2)
   const slip=Math.min(1,driftAmount)
   skidGain.gain.setTargetAtTime(active?slip*.055:0,t,.08)
@@ -295,7 +332,7 @@ function update(dt){
  const reverseForce=brake&&speed<=0?spec.accel*1.65:0
  const serviceBrake=brake&&speed>0?42*(spec.brake||1):gas&&speed<0?35*(spec.brake||1):0
  speed+=(forwardForce-reverseForce-Math.sign(speed)*(speed!==0?1.1+Math.abs(speed)*.022:0)-Math.sign(speed)*serviceBrake-(offroadBlend*Math.sign(speed)*(10+Math.abs(speed)*.11)))*dt
- speed=THREE.MathUtils.clamp(speed,-28,offroad?Math.min(spec.top*.48,95):spec.top*(boosting?1.12:1))
+ speed=THREE.MathUtils.clamp(speed,-28,offroadBlend>.5?Math.min(spec.top*.48,95):spec.top*(boosting?1.12:1))
  $('boost-fill').style.width=boostCharge+'%'
  $('boost-label').textContent=boosting?'BOOST ACTIVE':'BOOST'
  const turn=(c.left?-1:0)+(c.right?1:0)
@@ -313,7 +350,9 @@ function update(dt){
  lateralVelocity=THREE.MathUtils.clamp(lateralVelocity,-Math.max(1.8,Math.abs(speed)*.055),Math.max(1.8,Math.abs(speed)*.055))
  positionX+=lateralVelocity*dt
  if(c.hand&&speed>25)speed=Math.max(0,speed-3.8*dt)
- if(Math.abs(positionX)>7.35){positionX=Math.sign(positionX)*7.35;lateralVelocity=-Math.sign(positionX)*Math.abs(lateralVelocity)*.32;speed=Math.max(0,speed-7*dt)}
+ const edgeDepth=Math.max(0,Math.abs(positionX)-6.1)
+ if(edgeDepth>0)lateralVelocity-=Math.sign(positionX)*Math.min(5.5,edgeDepth*2.8)*dt
+ if(Math.abs(positionX)>7.35){positionX=Math.sign(positionX)*7.35;lateralVelocity=-Math.sign(positionX)*Math.abs(lateralVelocity)*.38;speed=Math.max(0,speed-9*dt)}
  positionX=THREE.MathUtils.clamp(positionX,-7.35,7.35)
  driftAmount=THREE.MathUtils.clamp(Math.abs(lateralVelocity)*.22+(c.hand&&speed>30?.35:0),0,1)
  $('surface-state').textContent=offroad?'OFF-ROAD · LOW GRIP':'ASPHALT · HIGH GRIP'
@@ -333,7 +372,23 @@ function update(dt){
  const bodyPitch=THREE.MathUtils.clamp((gas?1:0)-(brake?1:0),-1,1)*Math.min(.025,Math.abs(speed)/4200)
  carAnchor.rotation.x=THREE.MathUtils.damp(carAnchor.rotation.x,bodyPitch,4.5,dt)
  carAnchor.position.y=roadHeight(trackZ)+(spec.ride||0)+Math.sin(distance*.42)*Math.min(.035,Math.abs(speed)/2600)
- carMesh.userData.wheels.forEach((w,i)=>{const roll=speed*dt/3.6/carMesh.userData.wheelRadius;w.node.rotation.x+=roll*(w.side?-1:1);if(w.front)w.node.rotation.y=w.baseY+steer*.32;w.node.position.y=w.basePositionY;carMesh.updateMatrixWorld(true);const wheelWorld=new THREE.Vector3();w.node.getWorldPosition(wheelWorld);const wheelRoadZ=wheelWorld.z-roadOffset,wheelRoadX=roadCenterX(wheelRoadZ),wheelSurfaceY=roadHeight(wheelRoadZ)+(wheelWorld.x-wheelRoadX)*Math.sin(roadBank(wheelRoadZ));const bodyRoadY=roadHeight(trackZ);const bump=Math.sin(distance*.34+i*Math.PI/2)*Math.min(.018,Math.abs(speed)/3000);const targetWorld=wheelWorld.clone();targetWorld.y+=wheelSurfaceY-bodyRoadY+bump+(w.front?bodyPitch:-bodyPitch)*.45;w.node.parent.worldToLocal(targetWorld);w.node.position.copy(targetWorld)})
+ carMesh.userData.wheels.forEach(w=>w.node.position.copy(w.basePosition))
+ carMesh.updateMatrixWorld(true)
+ carMesh.userData.wheels.forEach((w,i)=>{
+   w.spinAngle+=speed*dt/3.6/w.radius*(w.side?-1:1)
+   w.node.quaternion.copy(w.baseQuaternion)
+   if(w.front)w.node.quaternion.multiply(new THREE.Quaternion().setFromAxisAngle(w.steerAxis,steer*.32))
+   w.node.quaternion.multiply(new THREE.Quaternion().setFromAxisAngle(w.spinAxis,w.spinAngle))
+   const wheelWorld=new THREE.Vector3();w.node.getWorldPosition(wheelWorld)
+   const wheelRoadZ=wheelWorld.z-roadOffset,centerX=roadCenterX(wheelRoadZ),bank=roadBank(wheelRoadZ)
+   const wheelSurfaceY=roadHeight(wheelRoadZ)+(wheelWorld.x-centerX)*Math.sin(bank)
+   const bodySurfaceY=roadHeight(trackZ)+(carAnchor.position.x-roadCenterX(trackZ))*Math.sin(roadBank(trackZ))
+   const roughness=Math.sin(distance*.34+i*Math.PI/2)*Math.min(.012,Math.abs(speed)/4200)
+   const desired=THREE.MathUtils.clamp(wheelSurfaceY-bodySurfaceY+roughness+(w.front?bodyPitch:-bodyPitch)*.35,-w.suspensionTravel,w.suspensionTravel)
+   w.suspensionOffset=THREE.MathUtils.damp(w.suspensionOffset,desired,13,dt)
+   const targetWorld=wheelWorld.clone();targetWorld.y+=w.suspensionOffset
+   w.node.parent.worldToLocal(targetWorld);w.node.position.copy(targetWorld)
+ })
  const travelStep=speed*dt/3.6;distance+=Math.abs(travelStep);trackTravel+=travelStep
  dashes.forEach(d=>{d.position.z+=travelStep;if(d.position.z>12)d.position.z-=1800;if(d.position.z< -1800)d.position.z+=1800;const localZ=d.position.z-roadOffset;d.position.x=roadCenterX(localZ);d.position.y=roadHeight(localZ)+.035;d.rotation.y=Math.atan2(roadCenterX(localZ+1)-roadCenterX(localZ-1),2);d.rotation.z=roadBank(localZ)})
  roadside.forEach(p=>{p.position.z+=travelStep;if(p.position.z>20)p.position.z-=1800;if(p.position.z< -1800)p.position.z+=1800;const localZ=p.position.z-roadOffset;p.position.x=roadCenterX(localZ)+p.userData.side*9.5;p.position.y=roadHeight(localZ)})
