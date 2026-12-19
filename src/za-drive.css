@@ -17,3 +17,6 @@
 
 /* Accessible in-game quick actions */
 .hud-actions{display:flex;gap:7px;align-items:center}.hud-actions button{border:1px solid #ffffff45;background:#0a1019b8;color:#f5f7fb;padding:9px 12px;font:700 8px Arial,sans-serif;letter-spacing:1.3px;cursor:pointer;backdrop-filter:blur(8px)}.hud-actions button:active{background:#e33b4b}@media(max-width:850px){.hud-bottom{align-items:flex-end}.hud-bottom>span:first-child{max-width:38%;line-height:1.6}.hud-actions button{padding:10px 9px;font-size:7px}}
+
+/* Refined cockpit-style HUD and showroom finish */
+#drive-vignette{background:radial-gradient(ellipse at 50% 48%,transparent 34%,#02050a55 100%),linear-gradient(90deg,#05080ca8,transparent 62%),linear-gradient(0deg,#05080c88,transparent 35%)}.car-card{box-shadow:0 8px 22px #0003}.paint-chip{transition:transform .16s,outline-color .16s}.paint-chip:hover{transform:scale(1.12)}.hud-model{padding:8px 11px;background:#080d16a6;border-left:2px solid #e94a58;backdrop-filter:blur(8px)}.hud-mode{padding:8px 11px;background:#080d16a6;backdrop-filter:blur(8px)}
