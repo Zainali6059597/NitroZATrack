@@ -31,7 +31,7 @@ const roadCenterX=z=>22*Math.sin(z/235)+7*Math.sin(z/91)
 const roadHeight=z=>.65*Math.sin(z/190)+.22*Math.sin(z/57)
 const ground=new THREE.Mesh(new THREE.PlaneGeometry(1900,2100),grassMat);ground.rotation.x=-Math.PI/2;ground.position.set(0,-.2,-820);ground.receiveShadow=true;scene.add(ground)
 const roadGroup=new THREE.Group();scene.add(roadGroup)
-const roadVertices[],roadIndices=[],edgePoints=[[],[]]
+const roadVertices=[],roadIndices=[],edgePoints=[[],[]]
 const roadSteps=420,roadStart=24,roadEnd=-1800,roadWidth=15
 for(let i=0;i<=roadSteps;i++){
   const z=roadStart+(roadEnd-roadStart)*i/roadSteps,x=roadCenterX(z),y=roadHeight(z)
