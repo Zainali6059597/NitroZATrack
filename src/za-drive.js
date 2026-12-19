@@ -69,7 +69,7 @@ function makeCar(spec){
     add(new THREE.BoxGeometry(.07,.13,.52),lamp,side*(width*.42),.82,-length*.49)
     add(new THREE.BoxGeometry(.07,.13,.48),mat(0xe22b35,.4),side*(width*.42),.8,length*.49)
     for(const z of [-length*.32,length*.32]){
-      const wheel=new THREE.Group();wheel.position.set(side*(width*.51),.48,z);root.add(wheel)
+      const wheel=new THREE.Group();wheel.position.set(side*(width*.51),.48,z);wheel.userData.front=z<0;root.add(wheel)
       const tire=new THREE.Mesh(new THREE.CylinderGeometry(.43,.43,.27,24),rubber);tire.rotation.z=Math.PI/2;wheel.add(tire)
       const disc=new THREE.Mesh(new THREE.CylinderGeometry(.27,.27,.282,20),rim);disc.rotation.z=Math.PI/2;wheel.add(disc)
       const hub=new THREE.Mesh(new THREE.CylinderGeometry(.09,.09,.29,16),dark);hub.rotation.z=Math.PI/2;wheel.add(hub)
@@ -134,7 +134,7 @@ function update(dt){
 }
 function cameraUpdate(dt){
  const target=new THREE.Vector3(positionX,1.0,0)
- const modes=[new THREE.Vector3(positionX,4.2,9.7),new THREE.Vector3(positionX,1.48,-.72),new THREE.Vector3(positionX,6.2,15)]
+ const modes=[new THREE.Vector3(0,4.2,9.7),new THREE.Vector3(0,1.48,-.72),new THREE.Vector3(0,6.2,15)]
  camera.position.lerp(target.clone().add(modes[cameraMode]),1-Math.exp(-dt*(cameraMode===1?7:3.2)))
  const lookZ=cameraMode===1?-35:-9
  camera.lookAt(positionX, cameraMode===1?1.35:1.0, lookZ)
