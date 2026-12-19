@@ -25,7 +25,9 @@ renderer.outputColorSpace=THREE.SRGBColorSpace
 renderer.toneMapping=THREE.ACESFilmicToneMapping
 renderer.toneMappingExposure=1.08
 scene.add(new THREE.HemisphereLight(0xddeaff,0x34404a,2.0))
-const sun=new THREE.DirectionalLight(0xffe4c2,3.1);sun.position.set(-65,100,35);sun.castShadow=true;sun.shadow.mapSize.set(mobileRender?1024:2048,mobileRender?1024:2048);scene.add(sun)
+const sun=new THREE.DirectionalLight(0xffe4c2,3.1);sun.position.set(-65,100,35);sun.castShadow=true;sun.shadow.mapSize.set(mobileRender?1024:2048,mobileRender?1024:2048);sun.shadow.camera.left=-95;sun.shadow.camera.right=95;sun.shadow.camera.top=90;sun.shadow.camera.bottom=-90;sun.shadow.camera.near=1;sun.shadow.camera.far=260;sun.shadow.bias=-.00025;sun.shadow.normalBias=.035;scene.add(sun)
+const skyFill=new THREE.DirectionalLight(0x9cc9ef,.8);skyFill.position.set(55,35,-90);scene.add(skyFill)
+const roadFill=new THREE.DirectionalLight(0xffffff,.35);roadFill.position.set(0,18,30);scene.add(roadFill)
 const mat=(color,roughness=.7,metalness=0)=>new THREE.MeshStandardMaterial({color,roughness,metalness})
 const roadMat=mat(0x252a31,.95), lineMat=mat(0xe9edf0,.6), grassMat=mat(0x465c4a,1), barrierMat=mat(0x87919a,.72,.45)
 // A continuous ribbon road follows a broad S-curve through the mountain pass.
@@ -102,7 +104,8 @@ const roadside=[]
 for(let i=0;i<100;i++){
   const side=i%2?1:-1,z=-24-i*17,x=roadCenterX(z)+side*(9.2+(i%5)*.25)
   const post=new THREE.Group()
-  const pole=new THREE.Mesh(new THREE.CylinderGeometry(.055,.08,1.2,6),barrierMat);pole.position.y=.6;post.add(pole)
+  const pole=new THREE.Mesh(new THREE.CylinderGeometry(.055,.08,1.2,6),barrierMat);pole.position.y=.6;pole.castShadow=true;post.add(pole)
+  const reflector=new THREE.Mesh(new THREE.BoxGeometry(.19,.2,.17),new THREE.MeshStandardMaterial({color:0xf4f0df,emissive:0x51482d,emissiveIntensity:.65,roughness:.28}));reflector.position.set(0,.91,0);post.add(reflector)
   const cap=new THREE.Mesh(new THREE.BoxGeometry(.24,.13,.14),mat(0xe5e8eb));cap.position.y=1.15;post.add(cap)
   post.position.set(x,roadHeight(z),z);post.userData.side=side;roadsideGroup.add(post);roadside.push(post)
 }
@@ -153,6 +156,9 @@ const showroomRing=new THREE.Mesh(new THREE.TorusGeometry(4.85,.045,10,96),new T
 showroomRing.rotation.x=Math.PI/2;showroomRing.position.y=.04;showroom.add(showroomRing)
 const showroomHalo=new THREE.Mesh(new THREE.TorusGeometry(5.25,.018,8,96),new THREE.MeshStandardMaterial({color:0x5c8fbb,emissive:0x18334d,metalness:.5,roughness:.3}))
 showroomHalo.rotation.x=Math.PI/2;showroomHalo.position.y=.02;showroom.add(showroomHalo)
+const showroomKey=new THREE.SpotLight(0xf0f5ff,95,35,Math.PI/4,.65,1.5);showroomKey.position.set(-4,11,7);showroomKey.target=carAnchor;showroomKey.castShadow=!mobileRender;scene.add(showroomKey)
+const showroomRim=new THREE.PointLight(0x2869ad,28,18,2);showroomRim.position.set(5,4,-3);scene.add(showroomRim)
+const showroomRed=new THREE.PointLight(0xe33b4b,17,14,2);showroomRed.position.set(-5,2,-2);scene.add(showroomRed)
 const showroomWorld=[ground,roadGroup,mountainGroup,sceneryGroup,dashGroup,roadsideGroup]
 function setShowroom(active){showroom.visible=active;showroomWorld.forEach(o=>o.visible=!active);scene.background.set(active?0x090d14:0x9db4c8);scene.fog.color.set(active?0x090d14:0x9db4c8);scene.fog.near=active?35:100;scene.fog.far=active?100:520}
 setShowroom(true)
@@ -301,10 +307,12 @@ function update(dt){
  updateEngineAudio()
 }
 function cameraUpdate(dt){
- if(!driving){carAnchor.rotation.y+=dt*.22;camera.position.lerp(new THREE.Vector3(6.8,3.1,7.4),1-Math.exp(-dt*2.6));camera.lookAt(carAnchor.position.x,.85,0);return}
+ if(!driving){camera.fov=THREE.MathUtils.damp(camera.fov,48,2.4,dt);camera.updateProjectionMatrix();carAnchor.rotation.y+=dt*.22;camera.position.lerp(new THREE.Vector3(6.8,3.1,7.4),1-Math.exp(-dt*2.6));camera.lookAt(carAnchor.position.x,.85,0);return}
  const target=new THREE.Vector3(carAnchor.position.x,carAnchor.position.y+1.0,0)
  const modes=[new THREE.Vector3(0,4.2,9.7),new THREE.Vector3(0,1.48,-.72),new THREE.Vector3(0,6.2,15)]
  const cameraSlip=Math.min(.12,Math.abs(lateralVelocity)*.018),cameraJitter=(Math.abs(speed)/Math.max(CARS[selected].top,1))*.018
+ const speedFov=62+Math.min(9,Math.abs(speed)/CARS[selected].top*12)
+ camera.fov=THREE.MathUtils.damp(camera.fov,speedFov,2.4,dt);camera.updateProjectionMatrix()
  camera.position.lerp(target.clone().add(modes[cameraMode]).add(new THREE.Vector3(Math.sin(distance*.7)*cameraJitter,cameraSlip,0)),1-Math.exp(-dt*(cameraMode===1?7:3.2)))
  const lookZ=cameraMode===1?-35:-9
  camera.lookAt(target.x, cameraMode===1?carAnchor.position.y+1.35:carAnchor.position.y+1.0, lookZ)
