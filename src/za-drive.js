@@ -2,13 +2,13 @@ import * as THREE from 'three'
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js'
 
 const CARS = [
-  {name:'911 CARRERA S',brand:'PORSCHE',model:'CARRERA S',class:'SPORTS COUPE',power:443,top:308,accel:12.8,mass:1.0,grip:1.08,wheelbase:2.45,stance:1.92,ride:0.04,color:0xcbd2db,asset:'./assets/cars/rear-engine-sports-coupe.glb'},
-  {name:'REVUELTO',brand:'LAMBORGHINI',model:'REVUELTO',class:'HYBRID SUPERSPORT',power:1001,top:350,accel:17.2,mass:.94,grip:1.02,wheelbase:2.62,stance:2.04,ride:0.02,color:0xe8b52e,asset:'./assets/cars/mid-engine-supercar.glb'},
-  {name:'720S',brand:'MCLAREN',model:'720S',class:'SUPERCAR',power:710,top:341,accel:16.2,mass:.92,grip:1.04,wheelbase:2.58,stance:2.00,ride:0.015,color:0xb8c6d3,asset:'./assets/cars/hypercar.glb'},
-  {name:'911 GT3 RS',brand:'PORSCHE',model:'GT3 RS',class:'TRACK WEAPON',power:518,top:296,accel:13.4,mass:.98,grip:1.16,wheelbase:2.48,stance:2.02,ride:0.01,color:0xd9dce1,asset:'./assets/cars/track-day-coupe.glb'},
-  {name:'DEFENDER',brand:'LAND ROVER',model:'DEFENDER 110',class:'PERFORMANCE SUV',power:395,top:210,accel:7.2,mass:1.28,grip:.84,wheelbase:2.78,stance:1.98,ride:0.16,color:0x6d8276,asset:'./assets/cars/boxy-off-roader.glb'},
-  {name:'AMG GT',brand:'MERCEDES-AMG',model:'GT 63',class:'GRAND TOURER',power:577,top:315,accel:10.8,mass:1.12,grip:.98,wheelbase:2.70,stance:2.00,ride:0.07,color:0x202a38,asset:'./assets/cars/grand-tourer.glb'},
-  {name:'G-WAGON',brand:'MERCEDES-BENZ',model:'G 63',class:'LUXURY 4X4',power:577,top:240,accel:8.2,mass:1.42,grip:.78,wheelbase:2.85,stance:2.02,ride:0.19,color:0x7b1f2a,asset:'./assets/cars/ranger-4x4.glb'}
+  {name:'911 CARRERA S',brand:'PORSCHE',model:'CARRERA S',class:'SPORTS COUPE',power:443,top:308,accel:12.8,mass:1.0,grip:1.08,wheelbase:2.45,stance:1.92,ride:0.04,steer:1.04,stability:1.12,brake:1.02,offroad:0.92,color:0xcbd2db,asset:'./assets/cars/rear-engine-sports-coupe.glb'},
+  {name:'REVUELTO',brand:'LAMBORGHINI',model:'REVUELTO',class:'HYBRID SUPERSPORT',power:1001,top:350,accel:17.2,mass:.94,grip:1.02,wheelbase:2.62,stance:2.04,ride:0.02,steer:1.10,stability:.98,brake:1.06,offroad:.72,color:0xe8b52e,asset:'./assets/cars/mid-engine-supercar.glb'},
+  {name:'720S',brand:'MCLAREN',model:'720S',class:'SUPERCAR',power:710,top:341,accel:16.2,mass:.92,grip:1.04,wheelbase:2.58,stance:2.00,ride:0.015,steer:1.08,stability:1.02,brake:1.08,offroad:.74,color:0xb8c6d3,asset:'./assets/cars/hypercar.glb'},
+  {name:'911 GT3 RS',brand:'PORSCHE',model:'GT3 RS',class:'TRACK WEAPON',power:518,top:296,accel:13.4,mass:.98,grip:1.16,wheelbase:2.48,stance:2.02,ride:0.01,steer:1.12,stability:1.16,brake:1.14,offroad:.68,color:0xd9dce1,asset:'./assets/cars/track-day-coupe.glb'},
+  {name:'DEFENDER',brand:'LAND ROVER',model:'DEFENDER 110',class:'PERFORMANCE SUV',power:395,top:210,accel:7.2,mass:1.28,grip:.84,wheelbase:2.78,stance:1.98,ride:0.16,steer:.82,stability:1.28,brake:.92,offroad:1.28,color:0x6d8276,asset:'./assets/cars/boxy-off-roader.glb'},
+  {name:'AMG GT',brand:'MERCEDES-AMG',model:'GT 63',class:'GRAND TOURER',power:577,top:315,accel:10.8,mass:1.12,grip:.98,wheelbase:2.70,stance:2.00,ride:0.07,steer:.94,stability:1.18,brake:1.02,offroad:.92,color:0x202a38,asset:'./assets/cars/grand-tourer.glb'},
+  {name:'G-WAGON',brand:'MERCEDES-BENZ',model:'G 63',class:'LUXURY 4X4',power:577,top:240,accel:8.2,mass:1.42,grip:.78,wheelbase:2.85,stance:2.02,ride:0.19,steer:.76,stability:1.34,brake:.88,offroad:1.42,color:0x7b1f2a,asset:'./assets/cars/ranger-4x4.glb'}
 ]
 const $=id=>document.getElementById(id)
 const scene=new THREE.Scene()
@@ -152,13 +152,19 @@ async function loadVehicle(spec){
     const node=model.getObjectByName(name)
     if(node){node.rotation.order='YXZ';wheels.push({node,front,baseY:node.rotation.y,basePositionY:node.position.y,side:name.endsWith('FR')||name.endsWith('RR'),sideSign:name.endsWith('FR')||name.endsWith('RR')?1:-1})}
   }
+  model.updateMatrixWorld(true)
   if(wheels.length===4){
-    const frontZ=(wheels.filter(w=>w.front).reduce((v,w)=>v+w.node.position.z,0)/2)
-    const rearZ=(wheels.filter(w=>!w.front).reduce((v,w)=>v+w.node.position.z,0)/2)
+    const worldPos=wheels.map(w=>{const p=new THREE.Vector3();w.node.getWorldPosition(p);return {w,p}})
+    const frontZ=worldPos.filter(o=>o.w.front).reduce((v,o)=>v+o.p.z,0)/2
+    const rearZ=worldPos.filter(o=>!o.w.front).reduce((v,o)=>v+o.p.z,0)/2
     const frontSign=Math.sign(frontZ-rearZ)||1
-    const localHalfTrack=(spec.stance*.5)/Math.max(scaleX,.001)
-    const localHalfWheelbase=(spec.wheelbase*.5)/Math.max(scaleZ,.001)
-    wheels.forEach(w=>{w.node.position.x=w.sideSign*localHalfTrack;w.node.position.z=(w.front?frontSign:-frontSign)*localHalfWheelbase;w.basePositionY=w.node.position.y})
+    for(const {w,p} of worldPos){
+      const targetWorld=new THREE.Vector3(w.sideSign*spec.stance*.5,p.y,(w.front?frontSign:-frontSign)*spec.wheelbase*.5)
+      w.node.parent.worldToLocal(targetWorld)
+      w.node.position.copy(targetWorld)
+      w.basePositionY=w.node.position.y
+    }
+    model.updateMatrixWorld(true)
   }
   model.updateMatrixWorld(true)
   const wheelRadii=wheels.map(w=>{const b=new THREE.Box3().setFromObject(w.node),s=b.getSize(new THREE.Vector3());return Math.max(s.y,s.z)*.5}).filter(r=>Number.isFinite(r)&&r>.08)
@@ -167,6 +173,7 @@ async function loadVehicle(spec){
   model.userData.paintMaterials=paintMaterials
   model.userData.wheelRadius=wheelRadii.length?THREE.MathUtils.clamp(wheelRadii.reduce((a,b)=>a+b,0)/wheelRadii.length,.18,.75):.36
   if(wheels.length!==4) console.warn('Expected four wheel nodes for',spec.name,'found',wheels.length)
+  else {const audit=wheels.map(w=>{const p=new THREE.Vector3();w.node.getWorldPosition(p);return {front:w.front,side:w.sideSign,x:+p.x.toFixed(2),z:+p.z.toFixed(2)}});console.info('Wheel rig audit:',spec.name,audit)}
   return model
 }
 const carAnchor=new THREE.Group();scene.add(carAnchor)
@@ -286,7 +293,7 @@ function update(dt){
  const boostPower=boosting?1.32:1
  const forwardForce=gas&&speed>=0?spec.accel*3.15*boostPower:0
  const reverseForce=brake&&speed<=0?spec.accel*1.65:0
- const serviceBrake=brake&&speed>0?42:gas&&speed<0?35:0
+ const serviceBrake=brake&&speed>0?42*(spec.brake||1):gas&&speed<0?35*(spec.brake||1):0
  speed+=(forwardForce-reverseForce-Math.sign(speed)*(speed!==0?1.1+Math.abs(speed)*.022:0)-Math.sign(speed)*serviceBrake-(offroad?Math.sign(speed)*(10+Math.abs(speed)*.11):0))*dt
  speed=THREE.MathUtils.clamp(speed,-28,offroad?Math.min(spec.top*.48,95):spec.top*(boosting?1.12:1))
  $('boost-fill').style.width=boostCharge+'%'
@@ -295,11 +302,11 @@ function update(dt){
  steer=THREE.MathUtils.damp(steer,turn,turn?5.5:3.1,dt)
  const speedFactor=.2+.8*Math.min(Math.abs(speed)/110,1)
  offroad=Math.abs(positionX)>5.95
- const surfaceGrip=offroad?.48:1
+ const surfaceGrip=offroad?.48*(spec.offroad||1):1
  const grip=spec.grip*surfaceGrip*(c.hand?.34:1)
- const steeringAuthority=THREE.MathUtils.clamp(Math.abs(speed)/42,.12,1.35)
+ const steeringAuthority=THREE.MathUtils.clamp(Math.abs(speed)/42,.12,1.35)*(spec.steer||1)
  lateralVelocity+=steer*steeringAuthority*(2.65/spec.mass)*Math.sign(speed||1)*dt
- lateralVelocity*=Math.exp(-(grip*(2.15+Math.abs(speed)*.006)+Math.max(0,1-Math.abs(speed)/220))*dt)
+ lateralVelocity*=Math.exp(-(grip*(2.15+Math.abs(speed)*.006)*(spec.stability||1)+Math.max(0,1-Math.abs(speed)/220))*dt)
  if(!turn)lateralVelocity*=Math.exp(-(2.2+grip)*dt)
  lateralVelocity=THREE.MathUtils.clamp(lateralVelocity,-Math.max(1.8,Math.abs(speed)*.055),Math.max(1.8,Math.abs(speed)*.055))
  positionX+=lateralVelocity*dt
