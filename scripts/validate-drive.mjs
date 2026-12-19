@@ -62,4 +62,20 @@ if (missing.length) {
   for (const item of missing) console.error(' - ' + item)
   process.exit(1)
 }
-console.log(`ZA Racing validation PASS: ${required.length} physics/rig checks, ${assets.length} vehicle profiles.`)
+
+const auditReliabilityChecks=[
+ ['per-asset loading status',"status:'loading'"],
+ ['per-asset failure isolation',"status:'failed'"],
+ ['failure message export','error:message'],
+ ['all seven ordered snapshot records','models=CARS.map(spec=>'],
+ ['success and failure counters','successfulAssets,failedAssets'],
+ ['attempted completion semantics','complete:completedAssets===CARS.length'],
+ ['audit run re-entry guard','if(auditRunning)return'],
+ ['fresh audit run identifier','const runId=++wheelAuditRunId'],
+ ['asset-level exception isolation','catch(error){const message=String(error?.message'],
+ ['export waits for all attempted records','auditExport.disabled=!snapshot.complete'],
+ ['versioned audit export schema','za-racing-wheel-audit/v2']
+]
+const auditMissing=auditReliabilityChecks.filter(([,token])=>!source.includes(token)).map(([label])=>label)
+if(auditMissing.length){console.error('ZA Racing audit reliability validation FAILED:');for(const item of auditMissing)console.error(' - '+item);process.exit(1)}
+console.log(`ZA Racing validation PASS: ${required.length} physics/rig checks, ${assets.length} vehicle profiles, ${auditReliabilityChecks.length} audit reliability checks.`)
