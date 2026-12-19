@@ -95,7 +95,16 @@ const required = [
   ['radius-calibrated per-wheel spring frequency', 'springFrequency:THREE.MathUtils.clamp(11.5*Math.sqrt(spec.spring||1)*Math.sqrt(.36/THREE.MathUtils.clamp(radius,.18,.75)),8.5,15.5)'],
   ['per-wheel damping calibration', 'dampingRatio:THREE.MathUtils.clamp(spec.damping||1,.72,1.4)'],
   ['per-wheel tuned suspension frequency', 'const suspensionFrequency=w.springFrequency||'],
-  ['tighter radius-scaled road contact tolerance', 'Math.max(.025,w.radius*.085)']
+  ['tighter radius-scaled road contact tolerance', 'Math.max(.025,w.radius*.085)'],
+  ['measured front/rear track alignment', 'trackWidthSpread<.14'],
+  ['measured left/right wheelbase alignment', 'wheelbaseSpread<.12'],
+  ['measured axle centerline alignment', 'axleCenterOffset<trackWidth*.12'],
+  ['measured wheel vertical alignment', 'frontVerticalSpread<Math.max(frontRadius*.22,.04)'],
+  ['wheel rig requires alignment validity', '&&alignmentValid'],
+  ['live contact telemetry sample counter', 'wheelContactTelemetry.sampleCount++'],
+  ['live contact telemetry identifies active vehicle', 'wheelContactTelemetry.vehicle=CARS[selected].name'],
+  ['live contact telemetry exposes driving state', 'wheelContactTelemetry.active=driving'],
+  ['live contact telemetry snapshot accessor', 'window.__ZA_GET_WHEEL_CONTACT__']
 ]
 const missing = required.filter(([, token]) => !source.includes(token)).map(([label]) => label)
 const assets = [...source.matchAll(/asset:'\.\/assets\/cars\/([^']+\.glb)'/g)].map(match => match[1])
