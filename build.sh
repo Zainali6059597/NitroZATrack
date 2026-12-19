@@ -3,7 +3,12 @@ set -euo pipefail
 ROOT="$(cd "$(dirname "$0")" && pwd)"
 SRC="$ROOT/.strada-source"
 rm -rf "$SRC" "$ROOT/dist"
-git init "$SRC"\ngit -C "$SRC" remote add origin https://github.com/Leonxlnx/Strada.git\ngit -C "$SRC" fetch --depth 1 origin 49c6e860c5370dbeac152e8b1a59f57cb88c219a\ngit -C "$SRC" checkout --detach FETCH_HEAD
+git clone --depth 1 https://github.com/Leonxlnx/Strada.git "$SRC"
+(
+  cd "$SRC"
+  git fetch --depth 1 origin 49c6e860c5370dbeac152e8b1a59f57cb88c219a
+  git checkout --detach FETCH_HEAD
+)
 
 python3 - "$SRC" <<'PY'
 from pathlib import Path
