@@ -30,7 +30,8 @@ const roadMat=mat(0x252a31,.95), lineMat=mat(0xe9edf0,.6), grassMat=mat(0x465c4a
 const roadCenterX=z=>22*Math.sin(z/235)+7*Math.sin(z/91)
 const roadHeight=z=>.65*Math.sin(z/190)+.22*Math.sin(z/57)
 const ground=new THREE.Mesh(new THREE.PlaneGeometry(1900,2100),grassMat);ground.rotation.x=-Math.PI/2;ground.position.set(0,-.2,-820);ground.receiveShadow=true;scene.add(ground)
-const roadVertices=[],roadIndices=[],edgePoints=[[],[]]
+const roadGroup=new THREE.Group();scene.add(roadGroup)
+const roadVertices[],roadIndices=[],edgePoints=[[],[]]
 const roadSteps=420,roadStart=24,roadEnd=-1800,roadWidth=15
 for(let i=0;i<=roadSteps;i++){
   const z=roadStart+(roadEnd-roadStart)*i/roadSteps,x=roadCenterX(z),y=roadHeight(z)
@@ -42,17 +43,17 @@ for(let i=0;i<=roadSteps;i++){
 const roadGeometry=new THREE.BufferGeometry()
 roadGeometry.setAttribute('position',new THREE.Float32BufferAttribute(roadVertices,3))
 roadGeometry.setIndex(roadIndices);roadGeometry.computeVertexNormals()
-const road=new THREE.Mesh(roadGeometry,roadMat);road.receiveShadow=true;scene.add(road)
+const road=new THREE.Mesh(roadGeometry,roadMat);road.receiveShadow=true;roadGroup.add(road)
 for(const points of edgePoints){
   const edgeCurve=new THREE.CatmullRomCurve3(points)
   const edge=new THREE.Mesh(new THREE.TubeGeometry(edgeCurve,roadSteps,.065,6,false),lineMat)
-  scene.add(edge)
+  roadGroup.add(edge)
 }
 const rails=[]
 for(const side of [-1,1]){
   const points=edgePoints[side===-1?0:1].map(p=>new THREE.Vector3(p.x+side*.68,p.y+.65,p.z))
   const rail=new THREE.Mesh(new THREE.TubeGeometry(new THREE.CatmullRomCurve3(points),roadSteps,.13,7,false),barrierMat)
-  rail.castShadow=true;scene.add(rail);rails.push(rail)
+  rail.castShadow=true;roadGroup.add(rail);rails.push(rail)
 }
 const dashes=[]
 for(let z=-20;z>-1780;z-=18){
@@ -72,7 +73,7 @@ for(let i=0;i<100;i++){
   const post=new THREE.Group()
   const pole=new THREE.Mesh(new THREE.CylinderGeometry(.055,.08,1.2,6),barrierMat);pole.position.y=.6;post.add(pole)
   const cap=new THREE.Mesh(new THREE.BoxGeometry(.24,.13,.14),mat(0xe5e8eb));cap.position.y=1.15;post.add(cap)
-  post.position.set(x,roadHeight(z),z);scene.add(post);roadside.push(post)
+  post.position.set(x,roadHeight(z),z);post.userData.side=side;scene.add(post);roadside.push(post)
 }
 function makeCar(spec){
   const root=new THREE.Group(), paint=mat(spec.color,.24,.68), dark=mat(0x10151c,.32,.2), glass= new THREE.MeshPhysicalMaterial({color:0x172c3c,roughness:.13,metalness:.38,transparent:true,opacity:.9}), rubber=mat(0x090b0e,.95), rim=mat(0x9aa4ad,.22,.85), lamp=new THREE.MeshStandardMaterial({color:0xddeeff,emissive:0xa6cfff,emissiveIntensity:1.7})
@@ -148,23 +149,26 @@ function update(dt){
  positionX+=steer*speedFactor*(3.2/spec.mass)*dt
  if(c.hand)positionX+=steer*speedFactor*dt*.65
  positionX=THREE.MathUtils.clamp(positionX,-7.1,7.1)
- carAnchor.position.x=positionX
- carAnchor.position.y=Math.sin(distance*.14)*.018*(speed/100)
- carAnchor.rotation.y=-steer*.065*speedFactor
+ const roadOffset=distance%1800,trackZ=-roadOffset
+ roadGroup.position.z=roadOffset
+ carAnchor.position.x=roadCenterX(trackZ)+positionX
+ carAnchor.position.y=roadHeight(trackZ)+Math.sin(distance*.14)*.018*(speed/100)
+ const curveHeading=-Math.atan2(roadCenterX(trackZ-1)-roadCenterX(trackZ+1),2)
+ carAnchor.rotation.y=curveHeading-steer*.065*speedFactor
  carAnchor.rotation.z=-steer*.035*speedFactor
  carMesh.userData.wheels.forEach(w=>{w.rotation.x-=speed*dt*1.65;if(w.userData.front)w.rotation.y=steer*.32})
  distance+=speed*dt/3.6
- dashes.forEach(d=>{d.position.z+=speed*dt/3.6;if(d.position.z>12)d.position.z-=1800;d.position.x=roadCenterX(d.position.z);d.position.y=roadHeight(d.position.z)+.035;d.rotation.y=Math.atan2(roadCenterX(d.position.z+1)-roadCenterX(d.position.z-1),2)})
- roadside.forEach(p=>{p.position.z+=speed*dt/3.6;if(p.position.z>20)p.position.z-=1700;p.position.x=roadCenterX(p.position.z)+(p.position.x<roadCenterX(p.position.z)?-9.5:9.5);p.position.y=roadHeight(p.position.z)})
+ dashes.forEach(d=>{d.position.z+=speed*dt/3.6;if(d.position.z>12)d.position.z-=1800;const trackZ=d.position.z-roadOffset;d.position.x=roadCenterX(trackZ);d.position.y=roadHeight(trackZ)+.035;d.rotation.y=Math.atan2(roadCenterX(trackZ+1)-roadCenterX(trackZ-1),2)})
+ roadside.forEach(p=>{p.position.z+=speed*dt/3.6;if(p.position.z>20)p.position.z-=1800;const trackZ=p.position.z-roadOffset;p.position.x=roadCenterX(trackZ)+p.userData.side*9.5;p.position.y=roadHeight(trackZ)})
  $('speed').textContent=String(Math.round(speed)).padStart(3,'0')
  $('gear').textContent=speed<1?'N':speed<45?'1':speed<85?'2':speed<135?'3':speed<190?'4':speed<245?'5':'6'
 }
 function cameraUpdate(dt){
- const target=new THREE.Vector3(positionX,1.0,0)
+ const target=new THREE.Vector3(carAnchor.position.x,carAnchor.position.y+1.0,0)
  const modes=[new THREE.Vector3(0,4.2,9.7),new THREE.Vector3(0,1.48,-.72),new THREE.Vector3(0,6.2,15)]
  camera.position.lerp(target.clone().add(modes[cameraMode]),1-Math.exp(-dt*(cameraMode===1?7:3.2)))
  const lookZ=cameraMode===1?-35:-9
- camera.lookAt(positionX, cameraMode===1?1.35:1.0, lookZ)
+ camera.lookAt(target.x, cameraMode===1?carAnchor.position.y+1.35:carAnchor.position.y+1.0, lookZ)
 }
 let last=performance.now()
 function frame(now){requestAnimationFrame(frame);const dt=Math.min((now-last)/1000,.04);last=now;update(dt);cameraUpdate(dt);renderer.render(scene,camera)}
