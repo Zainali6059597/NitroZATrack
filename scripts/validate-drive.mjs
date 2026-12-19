@@ -40,20 +40,20 @@ const required = [
   ['tyre radius road contact', 'const contactError=wheelSurfaceY+w.radius-wheelWorld.y'],
   ['two-phase suspension calculation', 'const wheelTargets=carMesh.userData.wheels.map((w,i)=>'],
   ['camera roll applied after look-at', 'camera.rotateZ(cameraRoll)'],
-  ['runtime audit snapshot schema', "schema:'za-racing-wheel-audit/v1'"],
-  ['seven-model audit completion gate', 'complete:wheelAuditRegistry.size===CARS.length'],
+  ['runtime audit snapshot schema', "schema:'za-racing-wheel-audit/v2'"],
+  ['seven-model audit completion gate', 'complete:completedAssets===CARS.length'],
   ['runtime JSON export control', "auditExport.addEventListener('click',exportWheelAudit)"],
   ['runtime JSON download', "link.download='za-racing-wheel-audit-'"],
-  ['seven-asset audit isolates individual load failures', 'for(const spec of CARS){try{await loadVehicle(spec)'],
-  ['failed assets retain explicit status and error', "status:'failed',valid:false,found:[],missing:['FL','FR','RL','RR'],wheels:[],error:message"],
-  ['successful assets carry loaded status', "status:'loaded',error:null"],
+  ['seven-asset audit isolates individual load failures', 'for(const spec of CARS){if(runId!==wheelAuditRunId)break;'],
+  ['failed assets retain explicit status and error', "status:'failed',valid:false,error:message,found:[],missing:['FL','FR','RL','RR'],wheels:[]"],
+  ['successful assets carry loaded status', "status:'success',error:null"],
   ['audit snapshot reports success and failure totals', "successfulAssets,failedAssets,complete:completedAssets===CARS.length"],
-  ['audit snapshot emits all seven ordered records', 'const models=CARS.map(spec=>({name:spec.name'],
+  ['audit snapshot emits all seven ordered records', 'const models=CARS.map(spec=>{const record=wheelAuditRegistry.get(spec.name)'],
   ['audit export waits for all attempted records', 'if(!snapshot.complete)'],
-  ['audit runner rejects overlapping runs', 'if(wheelAuditRunning)return'],
-  ['audit run identifier prevents stale-run ambiguity', "wheelAuditRunId='audit-'"],
+  ['audit runner rejects overlapping runs', 'if(auditRunning)return'],
+  ['audit run identifier prevents stale-run ambiguity', 'const runId=++wheelAuditRunId'],
   ['audit registry reset before every run', 'wheelAuditRegistry.clear();renderWheelAudit()'],
-  ['audit progress advances after every attempted asset', "auditRun.textContent='AUDITING '+completed+'/'+CARS.length"]
+  ['audit progress advances after every attempted asset', "auditRun.textContent='AUDITING '+completed+'/'+CARS.length"],
   ['wheel world-axis diagnostics', 'worldSpinAxis:worldAxis.toArray()'],
   ['wheel world XYZ placement diagnostics', 'x:+p.x.toFixed(3),y:+p.y.toFixed(3),z:+p.z.toFixed(3)'],
   ['model scale and dimensions report', 'modelSize:modelSize.toArray()'],
@@ -65,7 +65,7 @@ const required = [
 const missing = required.filter(([, token]) => !source.includes(token)).map(([label]) => label)
 const assets = [...source.matchAll(/asset:'\.\/assets\/cars\/([^']+\.glb)'/g)].map(match => match[1])
 if (assets.length !== 7) missing.push(`seven vehicle asset profiles (found ${assets.length})`)
-if (!source.includes('wheelAuditRegistry.set(spec.name,model.userData.wheelRigReport)')) missing.push('per-vehicle runtime audit registry write')
+if (!source.includes("wheelAuditRegistry.set(spec.name,{...model.userData.wheelRigReport,status:'success',error:null})")) missing.push('per-vehicle runtime audit registry write')
 if (source.includes('w.node.rotation.x+=roll')) missing.push('legacy fixed-X wheel rotation removed')
 if (missing.length) {
   console.error('ZA Racing validation FAILED:')
