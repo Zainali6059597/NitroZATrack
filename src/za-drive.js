@@ -149,18 +149,23 @@ async function loadVehicle(spec){
   model.rotation.y=Math.PI
   const wheels=[]
   const wheelSpecs=[
-    {key:'FL',front:true,sideSign:-1,aliases:['wheelfl','wheelfrontleft','frontleftwheel','flwheel']},
-    {key:'FR',front:true,sideSign:1,aliases:['wheelfr','wheelfrontright','frontrightwheel','frwheel']},
-    {key:'RL',front:false,sideSign:-1,aliases:['wheelrl','wheelrearleft','rearleftwheel','rlwheel']},
-    {key:'RR',front:false,sideSign:1,aliases:['wheelrr','wheelrearright','rearrightwheel','rrwheel']}
+    {key:'FL',front:true,sideSign:-1,aliases:['wheelfl','wheelfrontleft','frontleftwheel','flwheel','wheellf','lfwheel','frontlefttire','frontlefttyre','tirefl','tyrefl']},
+    {key:'FR',front:true,sideSign:1,aliases:['wheelfr','wheelfrontright','frontrightwheel','frwheel','wheelrf','rfwheel','frontrighttire','frontrighttyre','tirefr','tyrefr']},
+    {key:'RL',front:false,sideSign:-1,aliases:['wheelrl','wheelrearleft','rearleftwheel','rlwheel','wheelbl','blwheel','rearlefttire','rearlefttyre','tirerl','tyrerl']},
+    {key:'RR',front:false,sideSign:1,aliases:['wheelrr','wheelrearright','rearrightwheel','rrwheel','wheelbr','brwheel','rearrighttire','rearrighttyre','tirerr','tyrerr']}
   ]
   const normalizeWheelName=value=>String(value||'').toLowerCase().replace(/[^a-z0-9]/g,'')
-  const nodesByName=new Map()
-  model.traverse(node=>{const key=normalizeWheelName(node.name);if(key&&!nodesByName.has(key))nodesByName.set(key,node)})
+  const nodesByName=new Map(),namedWheelNodes=[]
+  model.traverse(node=>{const key=normalizeWheelName(node.name);if(key&&!nodesByName.has(key))nodesByName.set(key,node);if(key)namedWheelNodes.push({key,node})})
+  const usedWheelNodes=new Set()
   for(const specWheel of wheelSpecs){
     const exact=nodesByName.get('wheel'+specWheel.key.toLowerCase())
-    const node=exact||specWheel.aliases.map(alias=>nodesByName.get(alias)).find(Boolean)
-    if(!node)continue
+    const alias=specWheel.aliases.map(name=>nodesByName.get(name)).find(candidate=>candidate&&!usedWheelNodes.has(candidate))
+    const cornerTokens=specWheel.key==='FL'?['frontleft','leftfront','wheelfl','flwheel']:specWheel.key==='FR'?['frontright','rightfront','wheelfr','frwheel']:specWheel.key==='RL'?['rearleft','leftrear','wheelrl','rlwheel']:['rearright','rightrear','wheelrr','rrwheel']
+    const fuzzy=namedWheelNodes.find(entry=>!usedWheelNodes.has(entry.node)&&/(wheel|tire|tyre)/.test(entry.key)&&cornerTokens.some(token=>entry.key.includes(token)))?.node
+    const node=[exact,alias,fuzzy].find(candidate=>candidate&&!usedWheelNodes.has(candidate))
+    if(!node){console.warn('Wheel corner not found:',spec.name,specWheel.key,{available:namedWheelNodes.map(entry=>entry.key).filter(name=>/(wheel|tire|tyre)/.test(name))});continue}
+    usedWheelNodes.add(node)
     node.updateWorldMatrix(true,true)
     const inverse=node.matrixWorld.clone().invert(),localBounds=new THREE.Box3()
     node.traverse(child=>{
@@ -181,8 +186,8 @@ async function loadVehicle(spec){
       node,front:specWheel.front,side:specWheel.sideSign>0,sideSign:specWheel.sideSign,
       spinAxis,steerAxis:new THREE.Vector3(0,1,0),spinAngle:0,
       baseQuaternion:node.quaternion.clone(),basePosition:node.position.clone(),
-      basePositionY:node.position.y,suspensionOffset:0,suspensionTravel:(spec.ride>.12?.19:.105)*(spec.spring||1),
-      radius:THREE.MathUtils.clamp(radius,.18,.75),axisLabel:['X','Y','Z'][axisIndex]
+      basePositionY:node.position.y,suspensionOffset:0,suspensionTravel:THREE.MathUtils.clamp((radius*.28+(spec.ride||0)*.16)*(spec.spring||1),.085,.235),
+      radius:THREE.MathUtils.clamp(radius,.18,.75),axisLabel:['X','Y','Z'][axisIndex],geometryValid:hasWheelGeometry,geometrySize:dims.map(value=>+value.toFixed(3))
     })
   }
   model.updateMatrixWorld(true)
@@ -205,12 +210,13 @@ async function loadVehicle(spec){
   model.userData.spec=spec
   model.userData.paintMaterials=paintMaterials
   model.userData.wheelRadius=wheels.length?THREE.MathUtils.clamp(wheels.reduce((sum,w)=>sum+w.radius,0)/wheels.length,.18,.75):.36
-  model.userData.wheelRigValid=wheels.length===4&&new Set(wheels.map(w=>w.node.uuid)).size===4&&wheels.every(w=>Number.isFinite(w.radius)&&w.radius>=.18&&w.radius<=.75)
-  if(!model.userData.wheelRigValid)console.warn('Wheel rig incomplete for',spec.name,{found:wheels.length,expected:4})
-  else {
-    const audit=wheels.map(w=>{const p=new THREE.Vector3();w.node.getWorldPosition(p);return {corner:(w.front?'F':'R')+(w.side?'R':'L'),axis:w.axisLabel,radius:+w.radius.toFixed(2),x:+p.x.toFixed(2),z:+p.z.toFixed(2)}})
-    console.info('Wheel rig validated:',spec.name,audit)
-  }
+  const expectedCorners=['FL','FR','RL','RR'],foundCorners=wheels.map(w=>(w.front?'F':'R')+(w.side?'R':'L'))
+  const missingCorners=expectedCorners.filter(corner=>!foundCorners.includes(corner))
+  model.userData.wheelRigValid=wheels.length===4&&new Set(wheels.map(w=>w.node.uuid)).size===4&&missingCorners.length===0&&wheels.every(w=>w.geometryValid&&Number.isFinite(w.radius)&&w.radius>=.18&&w.radius<=.75)
+  const audit=wheels.map(w=>{const p=new THREE.Vector3();w.node.getWorldPosition(p);return {corner:(w.front?'F':'R')+(w.side?'R':'L'),node:w.node.name,axis:w.axisLabel,radius:+w.radius.toFixed(2),geometry:w.geometrySize,x:+p.x.toFixed(2),z:+p.z.toFixed(2)}})
+  model.userData.wheelRigReport={asset:spec.asset,valid:model.userData.wheelRigValid,found:foundCorners,missing:missingCorners,wheels:audit}
+  if(!model.userData.wheelRigValid)console.warn('Wheel rig audit failed:',spec.name,model.userData.wheelRigReport)
+  else console.info('Wheel rig audit passed:',spec.name,model.userData.wheelRigReport)
   return model
 }
 const carAnchor=new THREE.Group();scene.add(carAnchor)
@@ -358,10 +364,10 @@ function update(dt){
  if(edgeDepth>0){
    const contact=THREE.MathUtils.clamp(edgeDepth/1.25,0,1)
    lateralVelocity-=Math.sign(positionX)*Math.min(8.5,edgeDepth*(3.2+Math.abs(speed)*.012))*dt
-   speed=Math.max(0,speed-(2.5+contact*12)*dt)
+   speed-=Math.sign(speed||1)*(2.5+contact*12)*dt
    cameraImpact=Math.max(cameraImpact,contact*(.18+Math.min(.5,Math.abs(speed)/260)))
  }
- if(Math.abs(positionX)>7.35){positionX=Math.sign(positionX)*7.35;lateralVelocity=-Math.sign(positionX)*Math.abs(lateralVelocity)*.24;speed=Math.max(0,speed-18*dt);cameraImpact=Math.max(cameraImpact,.65)}
+ if(Math.abs(positionX)>7.35){const wallSide=Math.sign(positionX);positionX=wallSide*7.35;lateralVelocity=-wallSide*Math.abs(lateralVelocity)*.24;speed-=Math.sign(speed||1)*18*dt;cameraImpact=Math.max(cameraImpact,.65)}
  positionX=THREE.MathUtils.clamp(positionX,-7.35,7.35)
  driftAmount=THREE.MathUtils.clamp(Math.abs(lateralVelocity)*.22+(c.hand&&speed>30?.35:0),0,1)
  $('surface-state').textContent=offroad?'OFF-ROAD · LOW GRIP':'ASPHALT · HIGH GRIP'
@@ -393,7 +399,9 @@ function update(dt){
    const wheelSurfaceY=roadHeight(wheelRoadZ)+(wheelWorld.x-centerX)*Math.sin(bank)
    const bodySurfaceY=roadHeight(trackZ)+(carAnchor.position.x-roadCenterX(trackZ))*Math.sin(roadBank(trackZ))
    const roughness=Math.sin(distance*.34+i*Math.PI/2)*Math.min(.012,Math.abs(speed)/4200)
-   const desired=THREE.MathUtils.clamp(wheelSurfaceY-bodySurfaceY+roughness+(w.front?bodyPitch:-bodyPitch)*.35,-w.suspensionTravel,w.suspensionTravel)
+   const axleMate=carMesh.userData.wheels.find(other=>other!==w&&other.front===w.front&&other.side!==w.side)
+   const antiRoll=axleMate?(w.suspensionOffset-axleMate.suspensionOffset)*.12*(spec.roll||1):0
+   const desired=THREE.MathUtils.clamp(wheelSurfaceY-bodySurfaceY+roughness+(w.front?bodyPitch:-bodyPitch)*.35-antiRoll,-w.suspensionTravel,w.suspensionTravel)
    const suspensionFrequency=THREE.MathUtils.clamp((spec.spring||1)*13,8,18)
    const suspensionDamping=THREE.MathUtils.clamp(spec.damping||1,.7,1.5)
    w.suspensionOffset=THREE.MathUtils.damp(w.suspensionOffset,desired,suspensionFrequency/suspensionDamping,dt)
