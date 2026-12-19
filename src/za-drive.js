@@ -2,13 +2,13 @@ import * as THREE from 'three'
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js'
 
 const CARS = [
-  {name:'911 CARRERA S',brand:'PORSCHE',model:'CARRERA S',class:'SPORTS COUPE',power:443,top:308,accel:12.8,mass:1.0,color:0xcbd2db,asset:'./assets/cars/rear-engine-sports-coupe.glb'},
-  {name:'REVUELTO',brand:'LAMBORGHINI',model:'REVUELTO',class:'HYBRID SUPERSPORT',power:1001,top:350,accel:17.2,mass:.94,color:0xe8b52e,asset:'./assets/cars/mid-engine-supercar.glb'},
-  {name:'720S',brand:'MCLAREN',model:'720S',class:'SUPERCAR',power:710,top:341,accel:16.2,mass:.92,color:0xb8c6d3,asset:'./assets/cars/hypercar.glb'},
-  {name:'911 GT3 RS',brand:'PORSCHE',model:'GT3 RS',class:'TRACK WEAPON',power:518,top:296,accel:13.4,mass:.98,color:0xd9dce1,asset:'./assets/cars/track-day-coupe.glb'},
-  {name:'DEFENDER',brand:'LAND ROVER',model:'DEFENDER 110',class:'PERFORMANCE SUV',power:395,top:210,accel:7.2,mass:1.28,color:0x6d8276,asset:'./assets/cars/boxy-off-roader.glb'},
-  {name:'AMG GT',brand:'MERCEDES-AMG',model:'GT 63',class:'GRAND TOURER',power:577,top:315,accel:10.8,mass:1.12,color:0x202a38,asset:'./assets/cars/grand-tourer.glb'},
-  {name:'G-WAGON',brand:'MERCEDES-BENZ',model:'G 63',class:'LUXURY 4X4',power:577,top:240,accel:8.2,mass:1.42,color:0x7b1f2a,asset:'./assets/cars/ranger-4x4.glb'}
+  {name:'911 CARRERA S',brand:'PORSCHE',model:'CARRERA S',class:'SPORTS COUPE',power:443,top:308,accel:12.8,mass:1.0,grip:1.08,color:0xcbd2db,asset:'./assets/cars/rear-engine-sports-coupe.glb'},
+  {name:'REVUELTO',brand:'LAMBORGHINI',model:'REVUELTO',class:'HYBRID SUPERSPORT',power:1001,top:350,accel:17.2,mass:.94,grip:1.02,color:0xe8b52e,asset:'./assets/cars/mid-engine-supercar.glb'},
+  {name:'720S',brand:'MCLAREN',model:'720S',class:'SUPERCAR',power:710,top:341,accel:16.2,mass:.92,grip:1.04,color:0xb8c6d3,asset:'./assets/cars/hypercar.glb'},
+  {name:'911 GT3 RS',brand:'PORSCHE',model:'GT3 RS',class:'TRACK WEAPON',power:518,top:296,accel:13.4,mass:.98,grip:1.16,color:0xd9dce1,asset:'./assets/cars/track-day-coupe.glb'},
+  {name:'DEFENDER',brand:'LAND ROVER',model:'DEFENDER 110',class:'PERFORMANCE SUV',power:395,top:210,accel:7.2,mass:1.28,grip:.84,color:0x6d8276,asset:'./assets/cars/boxy-off-roader.glb'},
+  {name:'AMG GT',brand:'MERCEDES-AMG',model:'GT 63',class:'GRAND TOURER',power:577,top:315,accel:10.8,mass:1.12,grip:.98,color:0x202a38,asset:'./assets/cars/grand-tourer.glb'},
+  {name:'G-WAGON',brand:'MERCEDES-BENZ',model:'G 63',class:'LUXURY 4X4',power:577,top:240,accel:8.2,mass:1.42,grip:.78,color:0x7b1f2a,asset:'./assets/cars/ranger-4x4.glb'}
 ]
 const $=id=>document.getElementById(id)
 const scene=new THREE.Scene()
@@ -157,7 +157,7 @@ const showroomWorld=[ground,roadGroup,mountainGroup,sceneryGroup,dashGroup,roads
 function setShowroom(active){showroom.visible=active;showroomWorld.forEach(o=>o.visible=!active);scene.background.set(active?0x090d14:0x9db4c8);scene.fog.color.set(active?0x090d14:0x9db4c8);scene.fog.near=active?35:100;scene.fog.far=active?100:520}
 setShowroom(true)
 const carAnchor=new THREE.Group();scene.add(carAnchor)
-let selected=0,carMesh=null,driving=false,paused=false,speed=0,positionX=0,steer=0,distance=0,cameraMode=0,boostCharge=100
+let selected=0,carMesh=null,driving=false,paused=false,speed=0,positionX=0,lateralVelocity=0,steer=0,distance=0,cameraMode=0,boostCharge=100
 const PAINTS=[{name:'Arctic Silver',hex:0xcbd2db},{name:'Racing Red',hex:0xd92d3d},{name:'Electric Blue',hex:0x1768d5},{name:'Graphite',hex:0x252a32},{name:'Pearl White',hex:0xf0eee8},{name:'Lime',hex:0xb5d334}]
 const paintByCar=new Map()
 try{
@@ -200,23 +200,23 @@ function applyPaint(index){
   $('paint-status').textContent=PAINTS[index].name.toUpperCase()+' · '+targets.length+' MATERIAL'+(targets.length===1?'':'S')
 }
 selectCar(0)
-let audioContext=null,engineOscA=null,engineOscB=null,engineFilter=null,engineGain=null,windGain=null
+let audioContext=null,engineOscA=null,engineOscB=null,engineFilter=null,engineGain=null,windGain=null,skidGain=null,skidFilter=null
 function startEngineAudio(){
   if(!audioContext){
     const AudioCtx=window.AudioContext||window.webkitAudioContext
     if(!AudioCtx)return
     audioContext=new AudioCtx()
     engineOscA=audioContext.createOscillator();engineOscB=audioContext.createOscillator()
-    engineFilter=audioContext.createBiquadFilter();engineGain=audioContext.createGain();windGain=audioContext.createGain()
+    engineFilter=audioContext.createBiquadFilter();engineGain=audioContext.createGain();windGain=audioContext.createGain();skidFilter=audioContext.createBiquadFilter();skidGain=audioContext.createGain()
     engineOscA.type='sawtooth';engineOscB.type='triangle'
     engineFilter.type='lowpass';engineFilter.frequency.value=420
-    engineGain.gain.value=0;windGain.gain.value=0
+    engineGain.gain.value=0;windGain.gain.value=0;skidGain.gain.value=0;skidFilter.type='bandpass';skidFilter.frequency.value=1450;skidFilter.Q.value=.7
     engineOscA.connect(engineFilter);engineOscB.connect(engineFilter);engineFilter.connect(engineGain);engineGain.connect(audioContext.destination)
     const wind=audioContext.createBufferSource(),buffer=audioContext.createBuffer(1,audioContext.sampleRate*2,audioContext.sampleRate),data=buffer.getChannelData(0)
     for(let i=0;i<data.length;i++)data[i]=Math.random()*2-1
     wind.buffer=buffer;wind.loop=true
     const windFilter=audioContext.createBiquadFilter();windFilter.type='lowpass';windFilter.frequency.value=500
-    wind.connect(windFilter);windFilter.connect(windGain);windGain.connect(audioContext.destination);wind.start()
+    wind.connect(windFilter);windFilter.connect(windGain);windGain.connect(audioContext.destination);wind.start();const skid=audioContext.createBufferSource();skid.buffer=buffer;skid.loop=true;skid.connect(skidFilter);skidFilter.connect(skidGain);skidGain.connect(audioContext.destination);skid.start()
     engineOscA.start();engineOscB.start()
   }
   audioContext.resume().catch(()=>{})
@@ -230,6 +230,9 @@ function updateEngineAudio(){
   engineOscB.frequency.setTargetAtTime((base+rpm*175)*1.51,t,.1)
   engineGain.gain.setTargetAtTime(active?.018+rpm*.055:0,t,.12)
   windGain.gain.setTargetAtTime(active?rpm*.025:0,t,.2)
+  const slip=Math.min(1,Math.abs(lateralVelocity)*.22+(controls().hand&&speed>35?.28:0))
+  skidGain.gain.setTargetAtTime(active?slip*.055:0,t,.08)
+  skidFilter.frequency.setTargetAtTime(850+slip*1800,t,.1)
   engineFilter.frequency.setTargetAtTime(260+rpm*1250,t,.12)
 }
 function start(){driving=true;paused=false;startEngineAudio();setShowroom(false);$('garage-screen').classList.add('hidden');$('pause-screen').classList.add('hidden');$('hud').classList.remove('hidden');if(matchMedia('(pointer:coarse)').matches)$('touch-controls').classList.remove('hidden');toast('Drive safe. Find your line.')}
@@ -238,7 +241,7 @@ $('resume-drive').addEventListener('click',()=>{paused=false;audioContext?.resum
 $('back-garage').addEventListener('click',()=>{paused=false;driving=false;speed=0;audioContext?.suspend().catch(()=>{});setShowroom(true);$('pause-screen').classList.add('hidden');$('hud').classList.add('hidden');$('touch-controls').classList.add('hidden');$('garage-screen').classList.remove('hidden')})
 function pause(){if(!driving)return;paused=!paused;$('pause-screen').classList.toggle('hidden',!paused);$('hud').classList.toggle('hidden',paused)}
 function toast(msg){$('toast').textContent=msg;$('toast').classList.add('show');setTimeout(()=>$('toast').classList.remove('show'),1900)}
-function reset(){speed=0;positionX=0;distance=0;carAnchor.position.x=0;toast('Vehicle reset')}
+function reset(){speed=0;positionX=0;lateralVelocity=0;distance=0;carAnchor.position.x=0;carAnchor.rotation.z=0;toast('Vehicle reset')}
 addEventListener('keydown',e=>{if(['ArrowUp','ArrowDown','ArrowLeft','ArrowRight','Space'].includes(e.code))e.preventDefault();keys.add(e.code);if(e.code==='Escape')pause();if(e.code==='KeyC'){cameraMode=(cameraMode+1)%3;toast(['CHASE CAMERA','HOOD CAMERA','FAR CHASE'][cameraMode])}if(e.code==='KeyR')reset()})
 addEventListener('keyup',e=>keys.delete(e.code))
 document.querySelectorAll('[data-control]').forEach(b=>{const k=b.dataset.control;const down=e=>{e.preventDefault();touch[k]=true},up=e=>{e.preventDefault();touch[k]=false};b.addEventListener('pointerdown',down);b.addEventListener('pointerup',up);b.addEventListener('pointercancel',up);b.addEventListener('lostpointercapture',up)})
@@ -259,9 +262,14 @@ function update(dt){
  const turn=(c.left?-1:0)+(c.right?1:0)
  steer=THREE.MathUtils.damp(steer,turn,turn?5.5:3.1,dt)
  const speedFactor=.2+.8*Math.min(speed/110,1)
- positionX+=steer*speedFactor*(3.2/spec.mass)*dt
- if(c.hand)positionX+=steer*speedFactor*dt*.65
+ const grip=spec.grip*(c.hand?.34:1)
+ lateralVelocity+=steer*speedFactor*(3.0/spec.mass)*dt
+ lateralVelocity*=Math.exp(-(grip*2.35+Math.max(0,1-speed/220))*dt)
+ if(!turn)lateralVelocity*=Math.exp(-2.8*dt)
+ positionX+=lateralVelocity*dt
+ if(c.hand&&speed>25)speed=Math.max(0,speed-3.8*dt)
  positionX=THREE.MathUtils.clamp(positionX,-7.1,7.1)
+ if(Math.abs(positionX)>=7.05)lateralVelocity*=.25
  const roadOffset=distance%1800,trackZ=-roadOffset
  roadGroup.position.z=roadOffset
  sceneryGroup.position.z=roadOffset
@@ -270,7 +278,7 @@ function update(dt){
  carAnchor.position.y=roadHeight(trackZ)+Math.sin(distance*.14)*.018*(speed/100)
  const curveHeading=-Math.atan2(roadCenterX(trackZ-1)-roadCenterX(trackZ+1),2)
  carAnchor.rotation.y=curveHeading-steer*.065*speedFactor
- carAnchor.rotation.z=-steer*.035*speedFactor
+ carAnchor.rotation.z=THREE.MathUtils.damp(carAnchor.rotation.z,-steer*.035*speedFactor-Math.sign(lateralVelocity)*Math.min(.085,Math.abs(lateralVelocity)*.018),5,dt)
  carMesh.userData.wheels.forEach(w=>{const roll=speed*dt/3.6/carMesh.userData.wheelRadius;w.node.rotation.x+=(w.side?-roll:roll);if(w.front)w.node.rotation.y=w.baseY+steer*.32})
  distance+=speed*dt/3.6
  dashes.forEach(d=>{d.position.z+=speed*dt/3.6;if(d.position.z>12)d.position.z-=1800;const trackZ=d.position.z-roadOffset;d.position.x=roadCenterX(trackZ);d.position.y=roadHeight(trackZ)+.035;d.rotation.y=Math.atan2(roadCenterX(trackZ+1)-roadCenterX(trackZ-1),2)})
@@ -283,7 +291,8 @@ function cameraUpdate(dt){
  if(!driving){carAnchor.rotation.y+=dt*.22;camera.position.lerp(new THREE.Vector3(6.8,3.1,7.4),1-Math.exp(-dt*2.6));camera.lookAt(carAnchor.position.x,.85,0);return}
  const target=new THREE.Vector3(carAnchor.position.x,carAnchor.position.y+1.0,0)
  const modes=[new THREE.Vector3(0,4.2,9.7),new THREE.Vector3(0,1.48,-.72),new THREE.Vector3(0,6.2,15)]
- camera.position.lerp(target.clone().add(modes[cameraMode]),1-Math.exp(-dt*(cameraMode===1?7:3.2)))
+ const cameraSlip=Math.min(.12,Math.abs(lateralVelocity)*.018),cameraJitter=(speed/Math.max(CARS[selected].top,1))*.018
+ camera.position.lerp(target.clone().add(modes[cameraMode]).add(new THREE.Vector3(Math.sin(distance*.7)*cameraJitter,cameraSlip,0)),1-Math.exp(-dt*(cameraMode===1?7:3.2)))
  const lookZ=cameraMode===1?-35:-9
  camera.lookAt(target.x, cameraMode===1?carAnchor.position.y+1.35:carAnchor.position.y+1.0, lookZ)
 }
