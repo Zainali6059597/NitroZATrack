@@ -104,7 +104,10 @@ const required = [
   ['live contact telemetry sample counter', 'wheelContactTelemetry.sampleCount++'],
   ['live contact telemetry identifies active vehicle', 'wheelContactTelemetry.vehicle=CARS[selected].name'],
   ['live contact telemetry exposes driving state', 'wheelContactTelemetry.active=driving'],
-  ['live contact telemetry snapshot accessor', 'window.__ZA_GET_WHEEL_CONTACT__']
+  ['live contact telemetry snapshot accessor', 'window.__ZA_GET_WHEEL_CONTACT__'],
+  ['visible per-vehicle measured alignment report', '· ALIGN '],
+  ['visible live contact sample count', 'samples '],
+  ['visible active vehicle telemetry state', "(driving?'ACTIVE':'IDLE')"]
 ]
 const missing = required.filter(([, token]) => !source.includes(token)).map(([label]) => label)
 const assets = [...source.matchAll(/asset:'\.\/assets\/cars\/([^']+\.glb)'/g)].map(match => match[1])
