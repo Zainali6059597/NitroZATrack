@@ -89,7 +89,13 @@ const required = [
   ['average contact load summary', 'meanLoad:+(contactFrame.reduce((sum,w)=>sum+w.load,0)'],
   ['peak suspension travel summary', 'maxAbsTravelRatio:+Math.max(0,...contactFrame.map(w=>Math.abs(w.travelRatio)))'],
   ['peak contact residual summary', 'maxContactResidual:+Math.max(0,...contactFrame.map(w=>Math.abs(w.contactResidual)))'],
-  ['telemetry UI displays per-wheel state', "contactTelemetryOutput.textContent='CONTACT · '"]
+  ['telemetry UI displays per-wheel state', "contactTelemetryOutput.textContent='CONTACT · '"],
+  ['measured per-corner axle geometry calibration', 'frontAxleZ:+mean(front).toFixed(3),rearAxleZ:+mean(rear).toFixed(3),frontRadius:+frontRadius.toFixed(3),rearRadius:+rearRadius.toFixed(3),cornerPositions'],
+  ['Ackermann uses measured wheelbase and track width', 'measuredTrack=layout.trackWidth||spec.stance*.8'],
+  ['radius-calibrated per-wheel spring frequency', 'springFrequency:THREE.MathUtils.clamp(11.5*Math.sqrt(spec.spring||1)*Math.sqrt(.36/THREE.MathUtils.clamp(radius,.18,.75)),8.5,15.5)'],
+  ['per-wheel damping calibration', 'dampingRatio:THREE.MathUtils.clamp(spec.damping||1,.72,1.4)'],
+  ['per-wheel tuned suspension frequency', 'const suspensionFrequency=w.springFrequency||'],
+  ['tighter radius-scaled road contact tolerance', 'Math.max(.025,w.radius*.085)']
 ]
 const missing = required.filter(([, token]) => !source.includes(token)).map(([label]) => label)
 const assets = [...source.matchAll(/asset:'\.\/assets\/cars\/([^']+\.glb)'/g)].map(match => match[1])
