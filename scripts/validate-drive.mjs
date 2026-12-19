@@ -20,7 +20,14 @@ const required = [
   ['progressive road-edge impact', 'cameraImpact=Math.max(cameraImpact,contact'],
   ['speed-sensitive camera look-ahead', 'const lookAhead=cameraMode===1? -42'],
   ['cornering camera roll', 'cameraRoll=THREE.MathUtils.damp'],
-  ['finite geometry-backed wheel rig', 'wheels.every(w=>Number.isFinite(w.radius)']
+  ['finite geometry-backed wheel rig', 'wheels.every(w=>Number.isFinite(w.radius)'],
+  ['expanded GLB wheel naming compatibility', "aliases:['wheelfl','wheelfrontleft'"],
+  ['unique wheel-node matching', 'const usedWheelNodes=new Set()'],
+  ['runtime wheel geometry report', 'model.userData.wheelRigReport={asset:spec.asset'],
+  ['missing-corner diagnostics', 'missingCorners=expectedCorners.filter'],
+  ['geometry-derived suspension travel', 'THREE.MathUtils.clamp((radius*.28+(spec.ride||0)*.16)'],
+  ['anti-roll suspension coupling', 'const antiRoll=axleMate?'],
+  ['reverse-aware collision impulse', 'speed-=Math.sign(speed||1)*(2.5+contact*12)*dt']
 ]
 const missing = required.filter(([, token]) => !source.includes(token)).map(([label]) => label)
 const assets = [...source.matchAll(/asset:'\.\/assets\/cars\/([^']+\.glb)'/g)].map(match => match[1])
