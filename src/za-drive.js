@@ -86,8 +86,8 @@ function makeCar(spec){
   return root
 }
 const carAnchor=new THREE.Group();scene.add(carAnchor)
-let selected=0,carMesh=null,driving=false,paused=false,speed=0,positionX=0,steer=0,distance=0,cameraMode=0
-const keys=new Set(),touch={left:false,right:false,gas:false,brake:false}
+let selected=0,carMesh=null,driving=false,paused=false,speed=0,positionX=0,steer=0,distance=0,cameraMode=0,boostCharge=100
+const keys=new Set(),touch={left:false,right:false,gas:false,brake:false,boost:false}
 function selectCar(index){selected=index;const spec=CARS[index];if(carMesh)carAnchor.remove(carMesh);carMesh=makeCar(spec);carAnchor.add(carMesh);$('hud-model').textContent=spec.name;document.querySelectorAll('.car-card').forEach((c,i)=>c.classList.toggle('selected',i===index));$('start-drive').disabled=false;$('start-drive').textContent='START DRIVE';}
 CARS.forEach((c,i)=>{const b=document.createElement('button');b.className='car-card'+(i===0?' selected':'');b.innerHTML='<span class="car-number">0'+(i+1)+'</span><span class="car-swatch" style="--paint:#'+c.color.toString(16).padStart(6,'0')+'"></span><span class="car-info"><b>'+c.name+'</b><small>'+c.brand+' · '+c.class+'</small><small>'+c.power+' HP · '+c.top+' KM/H</small></span><span class="car-arrow">↗</span>';b.addEventListener('click',()=>selectCar(i));$('car-list').append(b)})
 selectCar(0)
@@ -103,25 +103,29 @@ addEventListener('keyup',e=>keys.delete(e.code))
 document.querySelectorAll('[data-control]').forEach(b=>{const k=b.dataset.control;const down=e=>{e.preventDefault();touch[k]=true},up=e=>{e.preventDefault();touch[k]=false};b.addEventListener('pointerdown',down);b.addEventListener('pointerup',up);b.addEventListener('pointercancel',up);b.addEventListener('lostpointercapture',up)})
 function controls(){
   let pad=null;try{pad=navigator.getGamepads?.().find(p=>p?.connected)}catch{}
-  return {gas:keys.has('KeyW')||keys.has('ArrowUp')||touch.gas||(pad?.buttons[7]?.value||0),brake:keys.has('KeyS')||keys.has('ArrowDown')||touch.brake||(pad?.buttons[6]?.value||0),left:keys.has('KeyA')||keys.has('ArrowLeft')||touch.left||(pad?.axes[0]||0)<-.15,right:keys.has('KeyD')||keys.has('ArrowRight')||touch.right||(pad?.axes[0]||0)>.15,hand:keys.has('Space')||(pad?.buttons[0]?.pressed||false)}
+  return {gas:keys.has('KeyW')||keys.has('ArrowUp')||touch.gas||(pad?.buttons[7]?.value||0),brake:keys.has('KeyS')||keys.has('ArrowDown')||touch.brake||(pad?.buttons[6]?.value||0),left:keys.has('KeyA')||keys.has('ArrowLeft')||touch.left||(pad?.axes[0]||0)<-.15,right:keys.has('KeyD')||keys.has('ArrowRight')||touch.right||(pad?.axes[0]||0)>.15,hand:keys.has('Space')||(pad?.buttons[0]?.pressed||false),boost:keys.has('ShiftLeft')||keys.has('ShiftRight')||touch.boost||(pad?.buttons[1]?.pressed||false)}
 }
 function update(dt){
  if(!driving||paused)return
  const c=controls(),spec=CARS[selected],gas=!!c.gas,brake=!!c.brake
- const target=gas?spec.top:0
- speed+=((gas?spec.accel*3.8:0)-(brake?22:0)-(speed>0?1.5+speed*.018:0))*dt
- speed=THREE.MathUtils.clamp(speed,0,spec.top)
+ const boosting=!!c.boost&&boostCharge>0&&gas
+ if(boosting)boostCharge=Math.max(0,boostCharge-24*dt);else boostCharge=Math.min(100,boostCharge+9*dt)
+ const boostPower=boosting?1.32:1
+ speed+=((gas?spec.accel*3.15*boostPower:0)-(brake?31:0)-(speed>0?1.1+speed*.022:0))*dt
+ speed=THREE.MathUtils.clamp(speed,0,spec.top*(boosting?1.12:1))
+ $('boost-fill').style.width=boostCharge+'%'
+ $('boost-label').textContent=boosting?'BOOST ACTIVE':'BOOST'
  const turn=(c.left?-1:0)+(c.right?1:0)
  steer=THREE.MathUtils.damp(steer,turn,turn?5.5:3.1,dt)
  const speedFactor=.2+.8*Math.min(speed/110,1)
  positionX+=steer*speedFactor*(3.2/spec.mass)*dt
  if(c.hand)positionX+=steer*speedFactor*dt*.65
- positionX=THREE.MathUtils.clamp(positionX,-5.6,5.6)
+ positionX=THREE.MathUtils.clamp(positionX,-7.1,7.1)
  carAnchor.position.x=positionX
  carAnchor.position.y=Math.sin(distance*.14)*.018*(speed/100)
  carAnchor.rotation.y=-steer*.065*speedFactor
  carAnchor.rotation.z=-steer*.035*speedFactor
- carMesh.userData.wheels.forEach(w=>{w.rotation.x-=speed*dt*1.65})
+ carMesh.userData.wheels.forEach(w=>{w.rotation.x-=speed*dt*1.65;if(w.userData.front)w.rotation.y=steer*.32})
  distance+=speed*dt/3.6
  dashes.forEach(d=>{d.position.z+=speed*dt/3.6;if(d.position.z>12)d.position.z-=1800})
  roadside.forEach(p=>{p.position.z+=speed*dt/3.6;if(p.position.z>20)p.position.z-=1700})
@@ -130,9 +134,10 @@ function update(dt){
 }
 function cameraUpdate(dt){
  const target=new THREE.Vector3(positionX,1.0,0)
- const modes=[new THREE.Vector3(positionX,4.2,9.7),new THREE.Vector3(positionX,1.45,3.1),new THREE.Vector3(positionX,6.2,15)]
- camera.position.lerp(target.clone().add(modes[cameraMode]),1-Math.exp(-dt*3.2))
- camera.lookAt(positionX,1.0,-9)
+ const modes=[new THREE.Vector3(positionX,4.2,9.7),new THREE.Vector3(positionX,1.48,-.72),new THREE.Vector3(positionX,6.2,15)]
+ camera.position.lerp(target.clone().add(modes[cameraMode]),1-Math.exp(-dt*(cameraMode===1?7:3.2)))
+ const lookZ=cameraMode===1?-35:-9
+ camera.lookAt(positionX, cameraMode===1?1.35:1.0, lookZ)
 }
 let last=performance.now()
 function frame(now){requestAnimationFrame(frame);const dt=Math.min((now-last)/1000,.04);last=now;update(dt);cameraUpdate(dt);renderer.render(scene,camera)}
