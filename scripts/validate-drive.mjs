@@ -265,6 +265,15 @@ const cssRequired = [
 ]
 const cssMissing = cssRequired.filter(([, token]) => !css.includes(token)).map(([label]) => label)
 missing.push(...cssMissing)
+const previewChecks = [
+  ['short landscape garage reserves a right-side 3D preview', '@media (orientation:landscape) and (max-height:520px)'],
+  ['landscape selector rail stays left of screen center', 'width:min(42vw,560px)'],
+  ['landscape garage gradient clears the center preview', 'rgba(7,10,16,0) 54%'],
+  ['showroom camera uses closer preview framing', 'new THREE.Vector3(4.8,2.8,6.8)'],
+  ['initial showroom camera matches preview framing', 'camera.position.set(4.8,2.8,6.8)']
+]
+const previewMissing = previewChecks.filter(([label, token]) => !(label.includes('camera') ? source.includes(token) : css.includes(token))).map(([label]) => label)
+missing.push(...previewMissing)
 const assets = [...source.matchAll(/asset:'\.\/assets\/cars\/([^']+\.glb)'/g)].map(match => match[1])
 if (assets.length !== 7) missing.push(`seven vehicle asset profiles (found ${assets.length})`)
 if (!source.includes("wheelAuditRegistry.set(spec.name,{...model.userData.wheelRigReport,status:'success',error:null})")) missing.push('per-vehicle runtime audit registry write')
