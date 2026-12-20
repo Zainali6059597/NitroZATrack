@@ -4,6 +4,8 @@ on:
     branches: [main]
     paths:
       - 'scripts/verify-build55-browser.mjs'
+      - 'src/webgl-diagnostics.js'
+      - 'scripts/validate-drive.mjs'
       - '.github/workflows/build55-browser.yml'
   workflow_dispatch:
 permissions:
@@ -17,8 +19,7 @@ jobs:
       - uses: actions/setup-node@v4
         with:
           node-version: 22
-          cache: npm
-      - run: npm ci
+      - run: npm install
       - run: npm run build
       - run: npm install --no-save playwright
       - run: npx playwright install --with-deps chromium
