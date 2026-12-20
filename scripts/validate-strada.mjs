@@ -26,6 +26,7 @@ const rendererSource=renderer
 check('Seven player model mappings',motorLoader.includes('[0,1,2,0,4,1,5]'))
 check('Seventh car reflector fallback',rendererSource.includes('this.trafficData[id%this.trafficData.length]'))
 check('STRADA gearbox, race and traffic systems retained',drive.includes('paddle(direction)')&&drive.includes('updateTraffic')&&drive.includes('scoreRace'))
+check('Brake-plus-throttle launch control is active',chassis.includes('s.launchControl=launch')&&chassis.includes('rev*.52'))
 check('ZA save namespace active',main.includes('za-racing-save-v1'))
 check('ZA Racing title active',index.includes('Z.A Racing — Passo Sera'))
 const output=await readFile(resolve(dist,'index.html'),'utf8')
