@@ -364,4 +364,18 @@ if(drivingMissing.length){console.error('ZA Racing driving features validation F
 const drivingHtml=fs.readFileSync(new URL('../za-drive.html',import.meta.url),'utf8')
 const drivingCss=fs.readFileSync(new URL('../src/za-drive.css',import.meta.url),'utf8')
 if(!drivingHtml.includes('id=\"bind-panel\"')||!drivingCss.includes('.bind-panel{')){console.error('ZA Racing controls UI validation FAILED');process.exit(1)}
+const rendererRecoveryChecks = [
+ ['WebGL recovery is single-flight','let rendererRecoveryInFlight=false'],
+ ['recovery waits for GPU slot','renderDiagnostics.recoveryStage=\'WAITING FOR GPU SLOT\''],
+ ['recovery does not force-loss an already lost context','previousRenderer.dispose()'],
+ ['replacement context uses low-power preference',"powerPreference:'low-power'"],
+ ['replacement context waits across animation frames','requestAnimationFrame(()=>requestAnimationFrame(()=>setTimeout(createReplacement,900)))'],
+ ['recovery retries use a backoff','setTimeout(()=>rebuildRenderer(retryCanvas),3500)'],
+ ['fresh-context probe runs only after recovery attempts are exhausted','renderDiagnostics.recoveryStage=\'GPU CONTEXT UNAVAILABLE\''],
+ ['successful frame count requires successful render submission','stradaCompat.render()&&!gl.isContextLost()'],
+ ['draw calls are labelled as last submission, not presented frames',"last submit '+renderDiagnostics.drawCalls"]
+]
+const rendererRecoveryMissing = rendererRecoveryChecks.filter(([, token]) => !source.includes(token)).map(([label]) => label)
+if (source.includes('previousRenderer.forceContextLoss()')) rendererRecoveryMissing.push('lost context is not force-lost again during recovery')
+if (rendererRecoveryMissing.length) { console.error('WebGL recovery validation FAILED:'); for (const item of rendererRecoveryMissing) console.error(' - ' + item); process.exit(1) }
 console.log(`ZA Racing validation PASS: ${required.length} physics/rig checks, ${assets.length} vehicle profiles, ${auditReliabilityChecks.length} audit reliability checks, ${drivingFeatureChecks.length} new driving feature checks.`)
