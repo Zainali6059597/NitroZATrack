@@ -51,6 +51,11 @@ await edit('src/chassis.js',s=>{
   return appendToArray(s,'export const setup=[',addition)
 },'seven chassis profiles')
 await edit('src/chassis.js',s=>once(s,/\[\.151,\.092,\.243\]\[s\.carId\]/,'[.151,.092,.243][s.carId%3]','shift timing index'),'shift timing index')
+await edit('src/chassis.js',s=>{
+  s=once(s,/const clutch=max\\(idle,idle\\+throttle\\*\\(2230\\+hand\\*2290\\)-speed\\*119\\)/,
+    "const launch=!s.wrecked&&speed<1.5&&s.throttle>.55&&s.brake>.55\\n  s.launchControl=launch\\n  const clutch=launch?max(idle,rev*.52):max(idle,idle+throttle*(2230+hand*2290)-speed*119)",'brake-torque launch control')
+  return s
+},'launch control')
 await edit('src/ride.js',s=>{
   s=once(s,/const skimStart=\[33,30\.5,34\]/,'const skimStart=[33,30.5,34,33,39,32,40]','tyre aquaplaning thresholds')
   const addition=`,
