@@ -5,13 +5,18 @@ const root=process.env.ZA_STRADA_ROOT
 if(!root)throw new Error('ZA_STRADA_ROOT must point to the pinned STRADA source tree.')
 
 const groups={
+  // These leaf modules have no relative imports in the pinned STRADA source.
+  // Keeping them outside the world cluster creates one-way edges only.
+  'strada-road-hardware':['road-hardware.js'],
+  'strada-sign-kits':['sign-kits.js'],
+  'strada-road-bands':['road-bands.js'],
   'strada-world':[
-    'villages.js','nature.js','vegetation.js','landscape.js','road-hardware.js','sign-kits.js',
+    'villages.js','nature.js','vegetation.js','landscape.js',
     'bridges.js','basin.js','tunnels.js','surface.js','light.js','riva.js','riva-sites.js',
-    'road.js','road-bands.js','soil.js','soil-view.js','meadow.js','ivy.js','sprigs.js',
+    'road.js','soil.js','soil-view.js','meadow.js','ivy.js','sprigs.js',
     'sottobosco.js','stella.js','funivia.js','forte.js','porto.js','cascata.js','bosco.js',
     'crinale.js','argine.js','falesia.js','pietra.js','signage.js','nature-lod.js',
-    'coach-lod.js','scatter.js','leaves.js','underplant.js','bedding.js','bridges.js'
+    'coach-lod.js','scatter.js','leaves.js','underplant.js','bedding.js'
   ],
   'strada-cockpit':[
     'cockpit.js','cockpit-dials.js','cockpit-grain.js','cockpit-hands.js','cockpit-weather.js',
@@ -24,7 +29,7 @@ const groups={
     'contact.js','incident.js','dent-lamps.js','patina.js'
   ],
   'strada-audio-dsp':[
-    'sonic-power.js','sonic-traffic.js','sonic-road.js','sonic-weather.js','sonic-ambience.js'
+    'sonic-traffic.js','sonic-road.js','sonic-weather.js','sonic-ambience.js'
   ],
   'strada-vehicles':[
     'motor.js','chassis.js','ride.js','thermals.js','aero.js','flex.js','wishbone.js',
