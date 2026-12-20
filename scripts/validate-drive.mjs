@@ -142,7 +142,7 @@ const required = [
   ['initial renderer diagnostics snapshot', 'inspectRenderState(performance.now())'],
   ['reduced GPU pixel budget', 'Math.sqrt(520000/(innerWidth*innerHeight))'],
   ['render FPS counts successful GPU frames only', 'renderer.render(scene,camera);renderDiagnostics.frameCount++;diagnosticFrameCount++'],
-  ['visible Build 35 runtime stamp', 'WHEEL RIG AUDIT · 7 ASSETS · BUILD 35'],
+  ['visible Build 36 runtime stamp', 'WHEEL RIG AUDIT · 7 ASSETS · BUILD 36'],
   ['renderer diagnostics expose GPU resource counts', "' · GPU '+renderDiagnostics.gpuGeometries+'G/'+renderDiagnostics.gpuTextures+'T · losses '"],
   ['GPU geometry and texture counters', 'gpuGeometries:renderer.info.memory.geometries,gpuTextures:renderer.info.memory.textures'],
   ['compact tree canopy instance indexing', 'let canopyDarkCount=0,canopyLightCount=0'],
@@ -155,6 +155,13 @@ const required = [
   ['four selectable camera modes including cockpit', 'cameraMode=(cameraMode+1)%4'],
   ['dedicated cockpit camera offset', 'new THREE.Vector3(0,1.18,.12)'],
   ['close third-person camera offset', 'new THREE.Vector3(0,2.75,6.1)'],
+  ['fresh WebGL context probe after context loss', 'function runMinimalWebGLProbe()'],
+  ['probe confirms actual clear and readback', 'gl.readPixels(0,0,1,1,gl.RGBA,gl.UNSIGNED_BYTE,pixel)'],
+  ['probe result published for runtime diagnostics', 'window.__ZA_WEBGL_PROBE__=result'],
+  ['probe runs only after main context loss', "if(!window.__ZA_WEBGL_PROBE__)runMinimalWebGLProbe()"],
+  ['visible WebGL probe status panel', 'id="za-webgl-probe"'],
+  ['visible left and right steering diagnostics', 'id="za-input-diagnostics"'],
+  ['steering diagnostics show signed lateral movement', "' · STEER '+inputDiagnostics.steer+' · X '+inputDiagnostics.positionX"],
 
 ]
 const missing = required.filter(([, token]) => !source.includes(token)).map(([label]) => label)
