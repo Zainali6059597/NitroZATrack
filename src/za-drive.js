@@ -41,7 +41,7 @@ function inspectRenderState(now){
  if(elapsed>=1000){renderDiagnostics.fps=+(diagnosticFrameCount*1000/elapsed).toFixed(1);diagnosticFrameCount=0;diagnosticFrameWindow=now}
  Object.assign(renderDiagnostics,{rendererReady:!!renderer,contextLost:gl.isContextLost(),canvasWidth:driveCanvas.width,canvasHeight:driveCanvas.height,cssWidth:+rect.width.toFixed(1),cssHeight:+rect.height.toFixed(1),drawCalls:renderer.info.render.calls,triangles:renderer.info.render.triangles,gpuGeometries:renderer.info.memory.geometries,gpuTextures:renderer.info.memory.textures,visibleMeshes,totalMeshes,roadVisible:roadGroup.visible&&road.visible,showroomVisible:showroom.visible,vehicleLoaded:!!carMesh,vehicleVisible,vehicleBounds,cameraPosition:camera.position.toArray().map(v=>+v.toFixed(2)),cameraDirection:direction.toArray().map(v=>+v.toFixed(3)),frameCount:renderDiagnostics.frameCount,lastRenderAt:+now.toFixed(1)})
  const status=renderDiagnostics.lastRenderError?'RENDER ERROR':renderDiagnostics.contextLost?'WEBGL CONTEXT LOST':renderDiagnostics.canvasWidth>0&&renderDiagnostics.canvasHeight>0&&renderDiagnostics.drawCalls>0&&renderDiagnostics.visibleMeshes>0?'RENDER PASS':'RENDER CHECK'
- const el=document.getElementById('za-render-diagnostics');if(el)el.textContent='MODEL '+modelPreviewDiagnostics.state.toUpperCase()+' · '+(modelPreviewDiagnostics.loadedAsset||modelPreviewDiagnostics.requestedAsset||'no asset')+' · CAR MESH '+carVisibleMeshCount+'/'+carMeshCount+' · FRUSTUM '+(modelPreviewDiagnostics.inCameraFrustum?'IN':'OUT')+' · '+status+' · '+renderDiagnostics.canvasWidth+'×'+renderDiagnostics.canvasHeight+' · '+renderDiagnostics.drawCalls+' calls / '+renderDiagnostics.triangles+' tris · '+renderDiagnostics.visibleMeshes+'/'+renderDiagnostics.totalMeshes+' meshes · '+(renderDiagnostics.vehicleVisible?'CAR VISIBLE':'CAR NOT VISIBLE')+' · '+(renderDiagnostics.roadVisible?'ROAD ON':'ROAD OFF')+' · '+renderDiagnostics.fps+' FPS · frames '+renderDiagnostics.frameCount+' · GEOM '+renderDiagnostics.gpuGeometries+' · TEX '+renderDiagnostics.gpuTextures+' · GEN '+renderDiagnostics.rendererGeneration+' · rebuild '+renderDiagnostics.rebuildSucceeded+'/'+renderDiagnostics.rebuildAttempts+' · losses '+renderDiagnostics.contextLossCount+' · restores '+renderDiagnostics.contextRestorationCount+' · RECOVERY '+renderDiagnostics.recoveryStage+' · GPU '+renderDiagnostics.gpuRenderer+' · ATTR '+JSON.stringify(renderDiagnostics.contextAttributes)+' · LOSS '+(renderDiagnostics.contextLossStatusMessage||'none')+(renderDiagnostics.shaderCompileError?' · SHADER '+renderDiagnostics.shaderCompileError:'')+(renderDiagnostics.lastRenderError?' · '+renderDiagnostics.lastRenderError:'')
+ const el=document.getElementById('za-render-diagnostics');if(el)el.textContent='MODEL '+modelPreviewDiagnostics.state.toUpperCase()+' · '+(modelPreviewDiagnostics.loadedAsset||modelPreviewDiagnostics.requestedAsset||'no asset')+' · CAR MESH '+carVisibleMeshCount+'/'+carMeshCount+' · FRUSTUM '+(modelPreviewDiagnostics.inCameraFrustum?'IN':'OUT')+' · '+status+' · '+renderDiagnostics.canvasWidth+'×'+renderDiagnostics.canvasHeight+' · last submit '+renderDiagnostics.drawCalls+' calls / '+renderDiagnostics.triangles+' tris · '+renderDiagnostics.visibleMeshes+'/'+renderDiagnostics.totalMeshes+' meshes · '+(renderDiagnostics.vehicleVisible?'CAR VISIBLE':'CAR NOT VISIBLE')+' · '+(renderDiagnostics.roadVisible?'ROAD ON':'ROAD OFF')+' · '+renderDiagnostics.fps+' FPS · frames '+renderDiagnostics.frameCount+' · GEOM '+renderDiagnostics.gpuGeometries+' · TEX '+renderDiagnostics.gpuTextures+' · GEN '+renderDiagnostics.rendererGeneration+' · rebuild '+renderDiagnostics.rebuildSucceeded+'/'+renderDiagnostics.rebuildAttempts+' · losses '+renderDiagnostics.contextLossCount+' · restores '+renderDiagnostics.contextRestorationCount+' · RECOVERY '+renderDiagnostics.recoveryStage+' · GPU '+renderDiagnostics.gpuRenderer+' · ATTR '+JSON.stringify(renderDiagnostics.contextAttributes)+' · LOSS '+(renderDiagnostics.contextLossStatusMessage||'none')+(renderDiagnostics.shaderCompileError?' · SHADER '+renderDiagnostics.shaderCompileError:'')+(renderDiagnostics.lastRenderError?' · '+renderDiagnostics.lastRenderError:'')
  if(typeof window!=='undefined')window.__ZA_RENDER_DIAGNOSTICS__=JSON.parse(JSON.stringify(renderDiagnostics))
 }
 function runMinimalWebGLProbe(onReleased){
@@ -72,25 +72,41 @@ function configureRenderer(target){
  target.outputColorSpace=THREE.SRGBColorSpace;target.toneMapping=THREE.ACESFilmicToneMapping;target.toneMappingExposure=1.08
  if(target.debug){target.debug.checkShaderErrors=true;target.debug.onShaderError=(gl,program,vertexShader,fragmentShader)=>{renderDiagnostics.shaderCompileError='VERTEX '+(gl.getShaderInfoLog(vertexShader)||'OK')+' · FRAGMENT '+(gl.getShaderInfoLog(fragmentShader)||'OK');console.error('ZA Racing shader compile failure:',renderDiagnostics.shaderCompileError)}}
 }
+let rendererRecoveryInFlight=false
 function rebuildRenderer(lostCanvas){
- if(lostCanvas!==driveCanvas)return
+ if(lostCanvas!==driveCanvas||rendererRecoveryInFlight)return
+ rendererRecoveryInFlight=true
+ renderDiagnostics.recoveryStage='WAITING FOR GPU SLOT'
  const previousRenderer=renderer,replacement=lostCanvas.cloneNode(false)
  replacement.id='drive-world';lostCanvas.replaceWith(replacement);driveCanvas=replacement;driveCanvas.tabIndex=0
- try{previousRenderer.forceContextLoss()}catch(disposeError){console.warn('Explicit old WebGL context release:',disposeError)}
- try{previousRenderer.dispose()}catch(disposeError){console.warn('Old renderer disposal after context loss:',disposeError)}
- requestAnimationFrame(()=>{
+ // The old context is already lost. Do not force another loss while the browser is recovering its GPU process.
+ try{previousRenderer.dispose()}catch(disposeError){console.warn('Old lost WebGL renderer disposal:',disposeError)}
+ const createReplacement=()=>{
+  let candidate=null
   try{
-   renderer=new THREE.WebGLRenderer({canvas:driveCanvas,antialias:false,powerPreference:'default',failIfMajorPerformanceCaveat:false,stencil:false,depth:true,preserveDrawingBuffer:false})
+   candidate=new THREE.WebGLRenderer({canvas:driveCanvas,antialias:false,powerPreference:'low-power',failIfMajorPerformanceCaveat:false,stencil:false,depth:true,preserveDrawingBuffer:false})
+   renderer=candidate
    configureRenderer(renderer);stradaCompat=new StradaCompatibilityAdapter({renderer,scene,camera,canvas:driveCanvas,road,vehicleProvider:()=>carMesh,simulationProvider:()=>({speed,distance,steer,positionX,driving,paused})});if(typeof window!=='undefined')window.__ZA_STRADA_COMPAT__=()=>stradaCompat.report();attachRendererContextEvents(driveCanvas)
-   renderDiagnostics.rendererReady=true;renderDiagnostics.contextLost=false;renderDiagnostics.rendererGeneration++;renderDiagnostics.rebuildSucceeded++;renderDiagnostics.lastRenderError=null;renderDiagnostics.frameCount=0
+   rendererRecoveryInFlight=false
+   renderDiagnostics.rendererReady=true;renderDiagnostics.contextLost=false;renderDiagnostics.rendererGeneration++;renderDiagnostics.rebuildSucceeded++;renderDiagnostics.lastRenderError=null;renderDiagnostics.recoveryStage='RECREATED';renderDiagnostics.frameCount=0
    diagnosticFrameWindow=performance.now();diagnosticFrameCount=0;last=performance.now()
-   console.info('ZA Racing renderer recreated after explicitly releasing the lost WebGL context')
+   console.info('ZA Racing renderer recreated after GPU recovery backoff')
   }catch(error){
-   renderDiagnostics.rendererReady=false;renderDiagnostics.lastRenderError='fresh renderer rebuild failed: '+String(error?.message||error);console.error('ZA Racing fresh renderer rebuild failed:',error)
-   if(!window.__ZA_WEBGL_PROBE__)runMinimalWebGLProbe()
-   if(renderDiagnostics.rebuildAttempts<2){renderDiagnostics.rebuildAttempts++;const retryCanvas=driveCanvas;setTimeout(()=>rebuildRenderer(retryCanvas),1400)}
+   try{candidate?.dispose()}catch(disposeError){}
+   rendererRecoveryInFlight=false
+   renderDiagnostics.rendererReady=false;renderDiagnostics.lastRenderError='fresh WebGL context recreation failed: '+String(error?.message||error);console.error('ZA Racing fresh renderer rebuild failed:',error)
+   if(renderDiagnostics.rebuildAttempts<2){
+    renderDiagnostics.rebuildAttempts++;renderDiagnostics.recoveryStage='RETRY BACKOFF'
+    const retryCanvas=driveCanvas
+    setTimeout(()=>rebuildRenderer(retryCanvas),3500)
+   }else{
+    renderDiagnostics.recoveryStage='GPU CONTEXT UNAVAILABLE'
+    if(!window.__ZA_WEBGL_PROBE__)runMinimalWebGLProbe()
+   }
   }
- })
+ }
+ // Give the browser/GPU process time to retire the lost context before requesting another one.
+ requestAnimationFrame(()=>requestAnimationFrame(()=>setTimeout(createReplacement,900)))
 }
 function attachRendererContextEvents(canvas){
  canvas.addEventListener('webglcontextlost',event=>{
@@ -762,7 +778,7 @@ function cameraUpdate(dt){
 }
 camera.position.set(4.8,2.8,6.8);camera.lookAt(carAnchor.position.x,.85,0)
 let last=performance.now()
-function frame(now){requestAnimationFrame(frame);const dt=Math.min((now-last)/1000,.04);last=now;try{update(dt);cameraUpdate(dt);const gl=renderer.getContext(),canRender=!document.hidden&&!renderDiagnostics.contextLost&&!gl.isContextLost();if(canRender){stradaCompat.render();renderDiagnostics.frameCount++;diagnosticFrameCount++;renderDiagnostics.lastRenderError=null}if(renderDiagnostics.frameCount%15===0||renderDiagnostics.contextLost||gl.isContextLost())inspectRenderState(now)}catch(error){renderDiagnostics.lastRenderError=String(error?.message||error);console.error('ZA Racing render loop error:',error);inspectRenderState(now)}}
+function frame(now){requestAnimationFrame(frame);const dt=Math.min((now-last)/1000,.04);last=now;try{update(dt);cameraUpdate(dt);const gl=renderer.getContext(),canRender=!document.hidden&&!renderDiagnostics.contextLost&&!gl.isContextLost();if(canRender&&stradaCompat.render()&&!gl.isContextLost()){renderDiagnostics.frameCount++;diagnosticFrameCount++;renderDiagnostics.lastRenderError=null}if(renderDiagnostics.frameCount%15===0||renderDiagnostics.contextLost||gl.isContextLost())inspectRenderState(now)}catch(error){renderDiagnostics.lastRenderError=String(error?.message||error);console.error('ZA Racing render loop error:',error);inspectRenderState(now)}}
 inspectRenderState(performance.now())
 requestAnimationFrame(frame)
 addEventListener('resize',()=>{camera.aspect=innerWidth/innerHeight;camera.updateProjectionMatrix();renderer.setPixelRatio(Math.max(.65,Math.min(devicePixelRatio,mobileRender?.82:1,Math.sqrt(520000/(innerWidth*innerHeight)))));renderer.setSize(innerWidth,innerHeight,false);stradaCompat?.resize();inspectRenderState(performance.now())})
