@@ -79,7 +79,7 @@ function rebuildRenderer(lostCanvas){
  requestAnimationFrame(()=>{
   try{
    renderer=new THREE.WebGLRenderer({canvas:driveCanvas,antialias:false,powerPreference:'default',failIfMajorPerformanceCaveat:false,stencil:false,depth:true,preserveDrawingBuffer:false})
-   configureRenderer(renderer);stradaCompat=new StradaCompatibilityAdapter({renderer,scene,camera,canvas:driveCanvas,road,vehicleProvider:()=>carMesh,simulationProvider:()=>({speed,distance,steer,positionX,driving,paused})});attachRendererContextEvents(driveCanvas)
+   configureRenderer(renderer);stradaCompat=new StradaCompatibilityAdapter({renderer,scene,camera,canvas:driveCanvas,road,vehicleProvider:()=>carMesh,simulationProvider:()=>({speed,distance,steer,positionX,driving,paused})});if(typeof window!=='undefined')window.__ZA_STRADA_COMPAT__=()=>stradaCompat.report();attachRendererContextEvents(driveCanvas)
    renderDiagnostics.rendererReady=true;renderDiagnostics.contextLost=false;renderDiagnostics.rendererGeneration++;renderDiagnostics.rebuildSucceeded++;renderDiagnostics.lastRenderError=null;renderDiagnostics.frameCount=0
    diagnosticFrameWindow=performance.now();diagnosticFrameCount=0;last=performance.now()
    console.info('ZA Racing renderer recreated after explicitly releasing the lost WebGL context')
@@ -114,7 +114,7 @@ function attachRendererContextEvents(canvas){
 }
 attachRendererContextEvents(driveCanvas)
 configureRenderer(renderer)
-let stradaCompat=new StradaCompatibilityAdapter({renderer,scene,camera,canvas:driveCanvas,road,vehicleProvider:()=>carMesh,simulationProvider:()=>({speed,distance,steer,positionX,driving,paused})})
+let stradaCompat=null
 scene.add(new THREE.HemisphereLight(0xddeaff,0x34404a,2.0))
 const sun=new THREE.DirectionalLight(0xffe4c2,2.55);sun.position.set(-65,100,35);sun.castShadow=false;scene.add(sun)
 const skyFill=new THREE.DirectionalLight(0x9cc9ef,.8);skyFill.position.set(55,35,-90);scene.add(skyFill)
@@ -141,6 +141,8 @@ const roadGeometry=new THREE.BufferGeometry()
 roadGeometry.setAttribute('position',new THREE.Float32BufferAttribute(roadVertices,3))
 roadGeometry.setIndex(roadIndices);roadGeometry.computeVertexNormals()
 const road=new THREE.Mesh(roadGeometry,roadMat);road.receiveShadow=true;roadGroup.add(road)
+stradaCompat=new StradaCompatibilityAdapter({renderer,scene,camera,canvas:driveCanvas,road,vehicleProvider:()=>carMesh,simulationProvider:()=>({speed,distance,steer,positionX,driving,paused})})
+if(typeof window!=='undefined')window.__ZA_STRADA_COMPAT__=()=>stradaCompat.report()
 for(const points of edgePoints){
   const edgeCurve=new THREE.CatmullRomCurve3(points)
   const edge=new THREE.Mesh(new THREE.TubeGeometry(edgeCurve,roadSteps,.065,6,false),lineMat)
@@ -719,6 +721,6 @@ let last=performance.now()
 function frame(now){requestAnimationFrame(frame);const dt=Math.min((now-last)/1000,.04);last=now;try{update(dt);cameraUpdate(dt);const gl=renderer.getContext(),canRender=!document.hidden&&!renderDiagnostics.contextLost&&!gl.isContextLost();if(canRender){stradaCompat.render();renderDiagnostics.frameCount++;diagnosticFrameCount++;renderDiagnostics.lastRenderError=null}if(renderDiagnostics.frameCount%15===0||renderDiagnostics.contextLost||gl.isContextLost())inspectRenderState(now)}catch(error){renderDiagnostics.lastRenderError=String(error?.message||error);console.error('ZA Racing render loop error:',error);inspectRenderState(now)}}
 inspectRenderState(performance.now())
 requestAnimationFrame(frame)
-addEventListener('resize',()=>{camera.aspect=innerWidth/innerHeight;camera.updateProjectionMatrix();renderer.setPixelRatio(Math.max(.65,Math.min(devicePixelRatio,mobileRender?.82:1,Math.sqrt(520000/(innerWidth*innerHeight)))));renderer.setSize(innerWidth,innerHeight,false);inspectRenderState(performance.now())})
+addEventListener('resize',()=>{camera.aspect=innerWidth/innerHeight;camera.updateProjectionMatrix();renderer.setPixelRatio(Math.max(.65,Math.min(devicePixelRatio,mobileRender?.82:1,Math.sqrt(520000/(innerWidth*innerHeight)))));renderer.setSize(innerWidth,innerHeight,false);stradaCompat?.resize();inspectRenderState(performance.now())})
 document.addEventListener('visibilitychange',()=>{last=performance.now();if(document.hidden&&audioContext)audioContext.suspend().catch(()=>{})})
 $('garage-screen').classList.remove('hidden')
