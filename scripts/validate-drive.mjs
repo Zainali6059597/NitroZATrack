@@ -142,7 +142,7 @@ const required = [
   ['initial renderer diagnostics snapshot', 'inspectRenderState(performance.now())'],
   ['reduced GPU pixel budget', 'Math.sqrt(520000/(innerWidth*innerHeight))'],
   ['render FPS counts successful GPU frames only', 'renderer.render(scene,camera);renderDiagnostics.frameCount++;diagnosticFrameCount++'],
-  ['visible Build 37 runtime stamp', 'WHEEL RIG AUDIT · 7 ASSETS · BUILD 37'],
+  ['visible Build 38 runtime stamp', 'WHEEL RIG AUDIT · 7 ASSETS · BUILD 38'],
   ['renderer diagnostics expose GPU resource counts', "' · GEOM '+renderDiagnostics.gpuGeometries+' · TEX '+renderDiagnostics.gpuTextures+' · losses '"],
   ['GPU geometry and texture counters', 'gpuGeometries:renderer.info.memory.geometries,gpuTextures:renderer.info.memory.textures'],
   ['compact tree canopy instance indexing', 'let canopyDarkCount=0,canopyLightCount=0'],
@@ -158,7 +158,7 @@ const required = [
   ['fresh WebGL context probe after context loss', 'function runMinimalWebGLProbe()'],
   ['probe confirms actual clear and readback', 'gl.readPixels(0,0,1,1,gl.RGBA,gl.UNSIGNED_BYTE,pixel)'],
   ['probe result published for runtime diagnostics', 'window.__ZA_WEBGL_PROBE__=result'],
-  ['probe runs only after main context loss', "if(!window.__ZA_WEBGL_PROBE__)runMinimalWebGLProbe()"],
+  ['probe runs only after main context loss', 'runMinimalWebGLProbe(scheduleRebuild)'],
   ['visible WebGL probe status panel', 'id="za-webgl-probe"'],
   ['visible left and right steering diagnostics', 'id="za-input-diagnostics"'],
   ['steering diagnostics show signed lateral movement', "' · STEER '+inputDiagnostics.steer+' · X '+inputDiagnostics.positionX"],
@@ -169,6 +169,11 @@ const required = [
   ['keyboard input captured at document level', "document.addEventListener('keydown',e=>"],
   ['drive canvas receives keyboard focus after start', 'driveCanvas.focus({preventScroll:true})'],
   ['increased suspension droop and compression travel', 'THREE.MathUtils.clamp(candidate.radius*.40*(spec.spring||1),.12,.30)'],
+  ['probe context release event before rebuild', "probeCanvas.addEventListener('webglcontextlost',finish,{once:true})"],
+  ['probe release timeout fallback', 'setTimeout(finish,1200)'],
+  ['renderer recreation waits for probe release', 'requestAnimationFrame(()=>rebuildRenderer(lost))'],
+  ['renderer rebuild generation and attempt counters', "' · GEN '+renderDiagnostics.rendererGeneration+' · rebuild '"],
+  ['renderer rebuild retry after context allocation failure', 'setTimeout(()=>rebuildRenderer(retryCanvas),1400)'],
 
 ]
 const missing = required.filter(([, token]) => !source.includes(token)).map(([label]) => label)
