@@ -530,7 +530,11 @@ try{
 const keys=new Set(),touch={left:false,right:false,gas:false,brake:false,boost:false}
 const defaultBinds={gas:'KeyW',brake:'KeyS',left:'KeyA',right:'KeyD',hand:'Space',boost:'ShiftLeft',gearUp:'KeyE',gearDown:'KeyQ',camera:'KeyC',reset:'KeyR',launch:'KeyL'}
 let keyBinds={...defaultBinds};try{const saved=JSON.parse(localStorage.getItem('za-racing-keybinds')||'null');if(saved&&typeof saved==='object')for(const k of Object.keys(defaultBinds))if(typeof saved[k]==='string')keyBinds[k]=saved[k]}catch{}
-let transmissionMode='MANUAL',currentGear=1,launchHold=0,launchActive=false,launchBoostUntil=0,shiftAudioUntil=0
+let transmissionMode='MANUAL',currentGear=1,engineRpm=950,shiftCutUntil=0,shiftAudioUntil=0,launchHold=0,launchActive=false,launchBoostUntil=0
+const gearSpeedFractions=[0,.17,.29,.43,.59,.78,1],idleRpm=900,redlineRpm=8200
+function gearMaxSpeed(spec,gear){return Math.max(24,spec.top*gearSpeedFractions[THREE.MathUtils.clamp(gear,1,6)])}
+function calculateEngineRpm(spec,gear,velocity){const ratio=Math.min(1,Math.abs(velocity)/gearMaxSpeed(spec,gear));return idleRpm+ratio*(redlineRpm-idleRpm)}
+function shiftGear(direction){const next=THREE.MathUtils.clamp(currentGear+direction,1,6);if(next===currentGear)return false;currentGear=next;shiftCutUntil=performance.now()+145;shiftAudioUntil=performance.now()+260;return true}
 const inputDiagnostics={left:false,right:false,steer:0,positionX:0,speed:0}
 if(typeof window!=='undefined')window.__ZA_INPUT_DIAGNOSTICS__=inputDiagnostics
 let selectionToken=0
@@ -593,24 +597,20 @@ function startEngineAudio(){
 }
 function updateEngineAudio(){
   if(!audioContext||!engineOscA)return
-  const t=audioContext.currentTime,spec=CARS[selected],rawRpm=Math.min(1,Math.abs(speed)/spec.top),rpm=launchActive?Math.max(.62,Math.min(.88,.62+launchHold*.14)):rawRpm
-  const launchTone=launchActive?1.25:performance.now()<launchBoostUntil?1.12:1
-  const gearTone=transmissionMode==='MANUAL'?([0,1.25,1.08,.94,.82,.72,.64][currentGear]):1
-  const gearRatio=speed<45?1.34:speed<85?1.12:speed<135?1:speed<190?.88:speed<245?.78:.7
-  const throttle=controls().gas?1:0,load=THREE.MathUtils.clamp(rpm*gearRatio+throttle*.12,0,1.2)
-  const base=spec.class.includes('SUPER')||spec.class.includes('SUPERCAR')?62:spec.class.includes('TRACK')?54:spec.class.includes('4X4')||spec.class.includes('SUV')?34:46
-  const active=driving&&!paused
-  const engineHz=(base+rpm*175*gearRatio+throttle*18)*gearTone*launchTone
-  engineOscA.frequency.setTargetAtTime(engineHz,t,.075)
-  engineOscB.frequency.setTargetAtTime(engineHz*(spec.class.includes('SUPERCAR')||spec.class.includes('SUPER')?1.73:spec.class.includes('4X4')||spec.class.includes('SUV')?1.29:1.51),t,.1)
-  engineGain.gain.setTargetAtTime(active?(launchActive?.09:.016+load*.052):0,t,.12)
-  if(launchActive)engineFilter.frequency.setTargetAtTime(1450,t,.04)
-  else if(performance.now()<shiftAudioUntil)engineFilter.frequency.setTargetAtTime(1900,t,.025)
-  windGain.gain.setTargetAtTime(active?rpm*.025:0,t,.2)
+  const t=audioContext.currentTime,spec=CARS[selected],rpm=THREE.MathUtils.clamp(engineRpm/redlineRpm,0,1.08)
+  const throttle=controls().gas?1:0,load=THREE.MathUtils.clamp(rpm*.82+throttle*.2,0,1.25)
+  const launchTone=launchActive?1.12:performance.now()<launchBoostUntil?1.06:1
+  const profile=spec.class.includes('SUPERCAR')||spec.class.includes('SUPER')?{base:48,harmonic:2.02,filter:1.18}:spec.class.includes('TRACK')?{base:42,harmonic:2.34,filter:1.25}:spec.class.includes('4X4')||spec.class.includes('SUV')?{base:30,harmonic:1.48,filter:.78}:spec.class.includes('GRAND')?{base:38,harmonic:1.82,filter:1.02}:{base:35,harmonic:1.68,filter:.94}
+  const active=driving&&!paused,shiftCut=performance.now()<shiftCutUntil
+  const engineHz=(profile.base+rpm*205+throttle*12)*launchTone
+  engineOscA.frequency.setTargetAtTime(engineHz,t,.055)
+  engineOscB.frequency.setTargetAtTime(engineHz*profile.harmonic,t,.075)
+  engineGain.gain.setTargetAtTime(active?(shiftCut?.004:.012+load*.064)*(launchActive?1.12:1):0,t,.045)
+  engineFilter.frequency.setTargetAtTime((280+rpm*1450+throttle*180)*profile.filter,t,.075)
+  windGain.gain.setTargetAtTime(active?Math.min(1,Math.abs(speed)/spec.top)*.032:0,t,.2)
   const slip=Math.min(1,driftAmount)
   skidGain.gain.setTargetAtTime(active?slip*.055:0,t,.08)
   skidFilter.frequency.setTargetAtTime(850+slip*1800,t,.1)
-  engineFilter.frequency.setTargetAtTime(260+rpm*1250,t,.12)
 }
 function start(){driving=true;paused=false;startEngineAudio();setShowroom(false);$('garage-screen').classList.add('hidden');$('pause-screen').classList.add('hidden');$('hud').classList.remove('hidden');if(matchMedia('(pointer:coarse)').matches)$('touch-controls').classList.remove('hidden');driveCanvas.focus({preventScroll:true});toast('Drive safe. Find your line.')}
 $('start-drive').addEventListener('click',start)
@@ -640,16 +640,27 @@ function update(dt){
  if(!driving||paused){updateEngineAudio();return}
  const c=controls(),spec=CARS[selected],gas=!!c.gas,brake=!!c.brake
  const boosting=!!c.boost&&boostCharge>0&&gas
- if(c.gearUp){if(!update._up){currentGear=Math.min(6,currentGear+1);shiftAudioUntil=performance.now()+180}update._up=true}else update._up=false
- if(c.gearDown){if(!update._down){currentGear=Math.max(1,currentGear-1);shiftAudioUntil=performance.now()+180}update._down=true}else update._down=false
+ const now=performance.now()
+ if(transmissionMode==='MANUAL'){
+  if(c.gearUp&&!update._up)shiftGear(1)
+  if(c.gearDown&&!update._down)shiftGear(-1)
+ }else{
+  const rpmBeforeShift=calculateEngineRpm(spec,currentGear,speed)
+  if(rpmBeforeShift>redlineRpm*.91&&currentGear<6)shiftGear(1)
+  else if(rpmBeforeShift<redlineRpm*.34&&currentGear>1)shiftGear(-1)
+ }
+ update._up=!!c.gearUp;update._down=!!c.gearDown
+ engineRpm=calculateEngineRpm(spec,currentGear,speed)
  const launchReady=gas&&brake&&Math.abs(speed)<3
  if(launchReady){launchHold=Math.min(1.8,launchHold+dt);launchActive=true;speed=0}else if(launchActive&&gas&&!brake){launchActive=false;launchBoostUntil=performance.now()+1400;launchHold=0;toast('LAUNCH CONTROL · RELEASE') }else if(!gas||!brake){launchActive=false;launchHold=0}
  const launchBoost=performance.now()<launchBoostUntil
  if(boosting)boostCharge=Math.max(0,boostCharge-24*dt);else boostCharge=Math.min(100,boostCharge+9*dt)
  const boostPower=(boosting?1.32:1)*(launchBoost?1.48:1)
  const gearRatios=[0,3.05,2.18,1.62,1.25,.98,.78]
- const gearFactor=transmissionMode==='MANUAL'?gearRatios[currentGear]:1
- const forwardForce=gas&&speed>=0?spec.accel*3.15*boostPower*(transmissionMode==='MANUAL'?gearFactor/2.15:1):0
+ const gearFactor=gearRatios[currentGear]/gearRatios[1]
+ const rpmTorque=THREE.MathUtils.clamp((redlineRpm-engineRpm)/(redlineRpm-idleRpm)*.58+.42,.42,1)
+ const shiftTorque=performance.now()<shiftCutUntil?.16:1
+ const forwardForce=gas&&speed>=0?spec.accel*3.15*boostPower*gearFactor*rpmTorque*shiftTorque:0
  const reverseForce=brake&&speed<=0?spec.accel*1.65:0
  const serviceBrake=brake&&speed>0?42*(spec.brake||1):gas&&speed<0?35*(spec.brake||1):0
  if(launchReady){speed=0}else speed+=(forwardForce-reverseForce-Math.sign(speed)*(speed!==0?1.1+Math.abs(speed)*.022:0)-Math.sign(speed)*serviceBrake-(offroadBlend*Math.sign(speed)*(10+Math.abs(speed)*.11)))*dt
@@ -757,7 +768,7 @@ function update(dt){
  roadside.forEach(p=>{p.z+=travelStep;if(p.z>20)p.z-=1800;if(p.z< -1800)p.z+=1800});updateRoadsideInstances(roadOffset)
  $('speed').textContent=String(Math.round(speed)).padStart(3,'0')
  $('distance').textContent=(distance/1000).toFixed(2)+' KM'
- $('gear').textContent=transmissionMode==='MANUAL'?(speed<-.5?'R':launchActive?'LC':String(currentGear)):(speed<-.5?'R':speed<1?'N':speed<45?'1':speed<85?'2':speed<135?'3':speed<190?'4':speed<245?'5':'6')
+ $('gear').textContent=speed<-.5?'R':launchActive?'LC':String(currentGear)
  updateEngineAudio()
 }
 function cameraUpdate(dt){
