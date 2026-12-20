@@ -192,12 +192,11 @@ await edit('index.html',s=>{
 },'ZA branding')
 await edit('src/landscape.js',s=>once(s,"'./scatter-worker.js?worker&inline'","'./scatter-worker.js?worker'",'external scenery worker'),'external scenery worker bundle')
 await edit('src/scatter-worker.js',s=>{
-  s=once(s,"import {roadData} from './road.js'\nimport {CHUNK} from './route.js'\n","",'worker road-data dependency')
-  s=once(s,"  }else{\n    const data=roadData(index*CHUNK)\n    const buffers=[]\n    for(const {packet} of data)for(const value of Object.values(packet)){\n      if(ArrayBuffer.isView(value))buffers.push(value.buffer)\n    }\n    self.postMessage({kind,index,data},buffers)\n  }",
-    "  }",'worker road-data branch')
+  s=once(s,/import \{roadData\} from '\.\/road\.js'\nimport \{CHUNK\} from '\.\/route\.js'\n/,'','worker road-data dependency')
+  s=once(s,/  \}else\{\n    const data=roadData\(index\*CHUNK\)\n    const buffers=\[\]\n    for\(const \{packet\} of data\)for\(const value of Object\.values\(packet\)\)\{\n      if\(ArrayBuffer\.isView\(value\)\)buffers\.push\(value\.buffer\)\n    \}\n    self\.postMessage\(\{kind,index,data\},buffers\)\n  \}/,'  }','worker road-data branch')
   return s
 },'vegetation and soil worker only')
-await edit('src/landscape.js',s=>once(s,"      const job=this.next.shift()\n      if(this[job.kind].has(job.index))continue",
+await edit('src/landscape.js',s=>once(s,/      const job=this\.next\.shift\(\)\n      if\(this\[job\.kind\]\.has\(job\.index\)\)continue/,
   "      const job=this.next.shift()\n      if(job.kind==='road'||this[job.kind].has(job.index))continue",
   'road generation remains on the existing main-thread path'),'main-thread road fallback')
 console.log('STRADA adaptation applied: seven garage profiles, expanded chassis/tyre/brake data, ZA branding, save namespace and a focused vegetation/soil worker.')
