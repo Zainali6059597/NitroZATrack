@@ -182,9 +182,12 @@ const renderStageButton=document.getElementById('za-render-stage-test')
 const renderStageTest={running:false,stages:[],startedAt:null,finishedAt:null}
 async function runProgressiveRenderTest(){
  if(renderStageTest.running)return renderStageTest
- if(!renderer||renderer.getContext().isContextLost())return {error:'Renderer context unavailable'}
+ const panel=document.getElementById('za-render-stage-result')
+ let gl=null
+ try{if(renderer)gl=renderer.getContext()}catch(error){}
+ if(!renderer||!gl||gl.isContextLost()){const blocked={error:'Main renderer WebGL context unavailable',stages:[],blocked:true,contextLost:!!gl?.isContextLost()};Object.assign(renderStageTest,blocked,{running:false,blockedReason:blocked.error,finishedAt:new Date().toISOString()});if(panel)panel.textContent='GPU STAGES · BLOCKED · MAIN WEBGL CONTEXT UNAVAILABLE';if(typeof window!=='undefined')window.__ZA_RENDER_STAGE_TEST__=JSON.parse(JSON.stringify(renderStageTest));return blocked}
  renderStageTest.running=true;renderStageTest.stages=[];renderStageTest.startedAt=new Date().toISOString()
- const gl=renderer.getContext(),roots=[ground,roadGroup,dashGroup,mountainGroup,sceneryGroup,terrainDetailGroup,roadsideGroup,carAnchor,showroom]
+ const roots=[ground,roadGroup,dashGroup,mountainGroup,sceneryGroup,terrainDetailGroup,roadsideGroup,carAnchor,showroom]
  const original=roots.map(root=>[root,root.visible])
  const stages=[
   {name:'EMPTY CLEAR',visible:[]},
@@ -193,8 +196,6 @@ async function runProgressiveRenderTest(){
   {name:'SCENERY BATCHES',visible:[ground,roadGroup,dashGroup,mountainGroup,sceneryGroup,terrainDetailGroup,roadsideGroup,carAnchor]},
   {name:'FULL ENVIRONMENT',visible:roots}
  ]
- const panel=document.getElementById('za-render-stage-result')
- if(!renderer||!gl||gl.isContextLost()){const blocked={error:'Main renderer WebGL context unavailable',stages:[],blocked:true,contextLost:!!gl?.isContextLost()};renderStageTest.blockedReason=blocked.error;renderStageTest.finishedAt=new Date().toISOString();renderStageTest.running=false;if(panel)panel.textContent='GPU STAGES · BLOCKED · MAIN WEBGL CONTEXT UNAVAILABLE';if(typeof window!=='undefined')window.__ZA_RENDER_STAGE_TEST__=JSON.parse(JSON.stringify({...renderStageTest,...blocked}));return blocked}
  try{
   for(const stage of stages){
    roots.forEach(root=>root.visible=stage.visible.includes(root))
