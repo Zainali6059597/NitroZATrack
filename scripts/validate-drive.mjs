@@ -366,6 +366,8 @@ const drivingCss=fs.readFileSync(new URL('../src/za-drive.css',import.meta.url),
 if(!drivingHtml.includes('id=\"bind-panel\"')||!drivingCss.includes('.bind-panel{')){console.error('ZA Racing controls UI validation FAILED');process.exit(1)}
 const rendererRecoveryChecks = [
  ['WebGL recovery is single-flight','let rendererRecoveryInFlight=false'],
+ ['old renderer references are cleared before replacement','renderer=null;stradaCompat=null;renderDiagnostics.rendererReady=false'],
+ ['frame loop safely pauses rendering while renderer is being replaced','if(!renderer||!stradaCompat)return'],
  ['recovery waits for GPU slot','renderDiagnostics.recoveryStage=\'WAITING FOR GPU SLOT\''],
  ['recovery does not force-loss an already lost context','previousRenderer.dispose()'],
  ['replacement context uses low-power preference',"powerPreference:'low-power'"],
