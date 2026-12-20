@@ -43,8 +43,7 @@ await edit('src/motor.js',s=>{
 },'vehicle body mapping')
 await edit('src/renderer.js',s=>once(s,/new Motor\(this\.trafficData\[id\],/,'new Motor(this.trafficData[id%this.trafficData.length],','seven-car reflector fallback'),'seven-car reflector fallback')
 await edit('src/chassis.js',s=>{
-  const addition=`,
-  {wb:2.46,radius:.352,front:.421,height:.465,inertia:1.50,drive:.34,nose:2.20,tail:2.20,redline:9000,gears:[70,110,154,198,240,281,320],corner:12.1,aero:.00017,delivery:.085,spring:1.02,brakes:.62,lock:.47,boost:1.02},
+  const addition=',\n  {wb:2.46,radius:.352,front:.421,height:.465,inertia:1.50,drive:.34,nose:2.20,tail:2.20,redline:9000,gears:[70,110,154,198,240,281,320],corner:12.1,aero:.00017,delivery:.085,spring:1.02,brakes:.62,lock:.47,boost:1.02},
   {wb:2.95,radius:.390,front:.49,height:.68,inertia:2.10,drive:.50,nose:2.34,tail:2.48,redline:5700,gears:[42,68,98,132,169,205,230],corner:8.8,aero:.00005,delivery:.16,spring:.80,brakes:.68,lock:.55,boost:1.20},
   {wb:2.70,radius:.364,front:.438,height:.45,inertia:1.72,drive:.20,nose:2.30,tail:2.36,redline:7200,gears:[75,118,163,209,255,298,335],corner:11.4,aero:.00016,delivery:.08,spring:1.08,brakes:.62,lock:.46,boost:1.04},
   {wb:2.95,radius:.390,front:.51,height:.68,inertia:2.15,drive:.50,nose:2.34,tail:2.48,redline:5700,gears:[42,68,98,132,169,205,230],corner:8.7,aero:.00005,delivery:.16,spring:.80,brakes:.68,lock:.55,boost:1.20}`
@@ -60,13 +59,11 @@ await edit('src/chassis.js',s=>{
 },'launch control')
 await edit('src/ride.js',s=>{
   s=once(s,/const skimStart=\[33,30\.5,34\]/,'const skimStart=[33,30.5,34,33,39,32,40]','tyre aquaplaning thresholds')
-  const addition=`,
-  [.842,-1.202,1.338], [.823,-1.177,1.313], [.885,-1.317,1.453], [.823,-1.177,1.313]`
+  const addition=',\n  [.842,-1.202,1.338], [.823,-1.177,1.313], [.885,-1.317,1.453], [.823,-1.177,1.313]`
   return appendToArray(s,'const patches=[',addition)
 },'seven suspension and tyre geometry profiles')
 await edit('src/thermals.js',s=>{
-  const addition=`,
-  {front:4650,rear:4070,skin:.148,link:237,duct:1,area:.082,soft:433,hot:698,loss:.49},
+  const addition=',\n  {front:4650,rear:4070,skin:.148,link:237,duct:1,area:.082,soft:433,hot:698,loss:.49},
   {front:3220,rear:2900,skin:.132,link:172,duct:.81,area:.061,soft:395,hot:623,loss:.533},
   {front:5090,rear:4550,skin:.167,link:316,duct:1.26,area:.091,soft:527,hot:799,loss:.43},
   {front:3220,rear:2900,skin:.132,link:172,duct:.81,area:.061,soft:395,hot:623,loss:.533}`
