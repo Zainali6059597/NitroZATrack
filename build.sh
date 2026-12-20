@@ -119,6 +119,8 @@ PY
 cp "$ROOT/za-drive.html" "$SRC/za-drive.html"
 cp "$ROOT/vite.config.js" "$SRC/vite.config.js"
 cp "$ROOT/src/za-drive.js" "$SRC/src/za-drive.js"
+# Reuse Strada's MIT-licensed GPU pixel-budget policy in the ZA driving renderer.
+cp "$SRC/src/fidelity.js" "$SRC/src/strada-fidelity.js"
 cp "$ROOT/src/za-drive.css" "$SRC/src/za-drive.css"
 cp "$ROOT/webgl-diagnostics.html" "$SRC/webgl-diagnostics.html"
 cp "$ROOT/src/webgl-diagnostics.js" "$SRC/src/webgl-diagnostics.js"
@@ -172,6 +174,7 @@ npm --prefix "$SRC" ci --no-audit --no-fund
 npm --prefix "$SRC" run build
 mkdir -p "$ROOT/dist"
 cp -a "$SRC/dist/." "$ROOT/dist/"
+cp "$SRC/LICENSE" "$ROOT/dist/STRADA-LICENSE.txt"
 for f in LICENSE THREE-LICENSE.txt QR-LICENSE.txt; do
   if [ -f "$SRC/$f" ]; then cp "$SRC/$f" "$ROOT/dist/$f"; fi
 done
