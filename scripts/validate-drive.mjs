@@ -275,6 +275,22 @@ const auditReliabilityChecks=[
 ]
 const auditMissing=auditReliabilityChecks.filter(([,token])=>!source.includes(token)).map(([label])=>label)
 if(auditMissing.length){console.error('ZA Racing audit reliability validation FAILED:');for(const item of auditMissing)console.error(' - '+item);process.exit(1)}
+const buildScript = fs.readFileSync(new URL('../build.sh', import.meta.url), 'utf8')
+const vendoredFidelity = fs.readFileSync(new URL('../src/strada-fidelity.js', import.meta.url), 'utf8')
+const stradaLicense = fs.readFileSync(new URL('../STRADA-LICENSE.txt', import.meta.url), 'utf8')
+const standaloneChecks = [
+  ['Strada fidelity code is vendored in ZA repository', 'export function screenScale' ],
+  ['Strada fidelity pinned source commit documented', '49c6e860c5370dbeac152e8b1a59f57cb88c219a'],
+  ['Strada MIT license retained locally', 'MIT License'],
+  ['build no longer clones upstream Strada', 'git clone --depth 1 https://github.com/Leonxlnx/Strada.git']
+]
+const standaloneMissing = []
+if (!vendoredFidelity.includes(standaloneChecks[0][1])) standaloneMissing.push(standaloneChecks[0][0])
+if (!vendoredFidelity.includes(standaloneChecks[1][1]) && !stradaLicense.includes(standaloneChecks[1][1])) standaloneMissing.push(standaloneChecks[1][0])
+if (!stradaLicense.includes(standaloneChecks[2][1])) standaloneMissing.push(standaloneChecks[2][0])
+if (buildScript.includes(standaloneChecks[3][1])) standaloneMissing.push(standaloneChecks[3][0])
+if (!buildScript.includes('npx vite build --base=./')) standaloneMissing.push('build runs local Vite project directly')
+if (standaloneMissing.length) { console.error('ZA Racing standalone validation FAILED:'); for (const item of standaloneMissing) console.error(' - ' + item); process.exit(1) }
 const diagnosticSource = fs.readFileSync(new URL('../src/webgl-diagnostics.js', import.meta.url), 'utf8')
 const diagnosticHtml = fs.readFileSync(new URL('../webgl-diagnostics.html', import.meta.url), 'utf8')
 const diagnosticCss = fs.readFileSync(new URL('../src/webgl-diagnostics.css', import.meta.url), 'utf8')
