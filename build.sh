@@ -2,6 +2,7 @@
 set -euo pipefail
 ROOT="$(cd "$(dirname "$0")" && pwd)"
 cd "$ROOT"
+npm install --no-audit --no-fund
 rm -rf "$ROOT/dist"
 
 # Keep the original Z.A prototype build and its focused validation.
