@@ -148,7 +148,7 @@ const required = [
   ['render loop advances physics while render is suspended', 'const gl=renderer.getContext(),canRender=!document.hidden&&!renderDiagnostics.contextLost&&!gl.isContextLost()'],
   ['initial renderer diagnostics snapshot', 'inspectRenderState(performance.now())'],
   ['reduced GPU pixel budget', 'Math.sqrt(520000/(innerWidth*innerHeight))'],
-  ['render FPS counts successful GPU frames only', 'renderer.render(scene,camera);renderDiagnostics.frameCount++;diagnosticFrameCount++'],
+  ['render FPS counts successful GPU frames only', 'stradaCompat.render();renderDiagnostics.frameCount++;diagnosticFrameCount++'],
   ['visible Build 42 runtime stamp', 'WHEEL RIG AUDIT · 7 ASSETS · BUILD 42'],
   ['renderer diagnostics expose GPU resource counts', "' · GEOM '+renderDiagnostics.gpuGeometries+' · TEX '+renderDiagnostics.gpuTextures+' · GEN '+renderDiagnostics.rendererGeneration+' · rebuild '+renderDiagnostics.rebuildSucceeded+'/'+renderDiagnostics.rebuildAttempts+' · losses '"],
   ['GPU geometry and texture counters', 'gpuGeometries:renderer.info.memory.geometries,gpuTextures:renderer.info.memory.textures'],
