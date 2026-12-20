@@ -50,7 +50,7 @@ const launchCases=[
   [{wrecked:true,throttle:.8,brake:.8},false,.2,false]
 ]
 check('Launch-control predicate passes engage, release, speed, reverse and wreck cases',typeof launch==='function'&&launchCases.every(([state,back,speed,expected])=>launch(state,back,speed)===expected))
-check('STRADA renderer is dynamically loaded',main.includes('await import')&&main.includes('./renderer.js')&&!main.includes('import {Renderer}'))
+check('STRADA renderer is dynamically loaded',main.includes("import('./renderer.js')")&&!main.includes('import {Renderer}'))
 check('ZA save namespace active',main.includes('za-racing-save-v1'))
 check('ZA Racing title active',index.includes('Z.A Racing — Passo Sera'))
 const output=await readFile(resolve(dist,'index.html'),'utf8')
