@@ -54,3 +54,29 @@
 @media(max-width:760px){
  #garage-screen{background:linear-gradient(90deg,rgba(7,10,16,.96) 0%,rgba(7,10,16,.82) 38%,rgba(7,10,16,.28) 68%,rgba(7,10,16,.05) 100%)}
 }
+
+
+/* BUILD 51: reserve a clear right-side 3D preview on short landscape displays. */
+@media (orientation:landscape) and (max-height:520px){
+ #garage-screen{
+  padding:62px 3vw 12px;
+  background:linear-gradient(90deg,rgba(7,10,16,.97) 0%,rgba(7,10,16,.90) 30%,rgba(7,10,16,.25) 43%,rgba(7,10,16,0) 54%);
+ }
+ .garage-heading,.car-list,.paint-panel,.garage-bottom{width:min(42vw,560px);max-width:560px}
+ .garage-heading h1{font-size:clamp(25px,4.5vw,40px);letter-spacing:-1.5px;margin:4px 0}
+ .garage-heading .eyebrow{margin:0;font-size:7px}
+ .garage-heading .subcopy{display:none}
+ .car-list{grid-template-columns:repeat(2,minmax(0,1fr));gap:6px;margin:9px 0 7px}
+ .car-card{height:48px;grid-template-columns:16px 28px minmax(0,1fr) 8px;gap:5px;padding:5px}
+ .car-swatch{width:25px;height:17px}
+ .car-info{gap:2px}
+ .car-info b{font-size:7px;letter-spacing:.2px}
+ .car-info small{font-size:5.8px;letter-spacing:0}
+ .paint-panel{gap:7px;flex-wrap:nowrap;margin:0 0 5px}
+ .paint-panel>span{font-size:6px;letter-spacing:1px}
+ .paint-options{gap:5px}
+ .paint-chip{width:17px;height:17px}
+ .paint-panel>small{display:none}
+ .garage-bottom{font-size:6px;letter-spacing:.6px}
+ .garage-bottom .primary{min-width:124px;padding:10px 12px;font-size:8px}
+}
