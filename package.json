@@ -1,8 +1,9 @@
 {
   "name": "nitro-za-track",
-  "version": "0.1.0",
+  "version": "0.2.0",
   "private": true,
-  "scripts": {
-    "build": "bash build.sh"
-  }
+  "type": "module",
+  "scripts": { "build": "bash build.sh" },
+  "dependencies": { "three": "0.180.0" },
+  "devDependencies": { "vite": "7.3.8" }
 }
