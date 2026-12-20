@@ -103,6 +103,7 @@ export default defineConfig({
         defaultHandler(warning)
       },
       output:{
+        onlyExplicitManualChunks:true,
         // Plan chunks from Rollup's resolved graph, not a source-text approximation.
         manualChunks(id,context){
           if(id.includes('/node_modules/three/'))return 'three-engine'
