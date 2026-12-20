@@ -98,6 +98,10 @@ export default defineConfig({
     emptyOutDir:true,
     sourcemap:false,
     rollupOptions:{
+      onwarn(warning,defaultHandler){
+        if(warning.code==='CIRCULAR_CHUNK')throw new Error('Renderer chunk regression: '+warning.message)
+        defaultHandler(warning)
+      },
       output:{
         // Plan chunks from Rollup's resolved graph, not a source-text approximation.
         manualChunks(id,context){
