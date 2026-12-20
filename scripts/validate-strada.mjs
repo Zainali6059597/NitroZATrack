@@ -21,6 +21,10 @@ check('Seven named ZA garage cars',[
 check('Seven chassis configurations',((chassis.match(/\{wb:/g)||[]).length)>=7)
 check('Seven tyre geometry configurations',((ride.match(/\[\.\d+,\-?\d+\.\d+,\d+\.\d+\]/g)||[]).length)>=7)
 check('Seven brake thermal configurations',((thermals.match(/\{front:/g)||[]).length)>=7)
+const motorLoader=await read('src/motor.js')
+const rendererSource=renderer
+check('Seven player model mappings',motorLoader.includes('[0,1,2,0,4,1,5]'))
+check('Seventh car reflector fallback',rendererSource.includes('this.trafficData[id%this.trafficData.length]'))
 check('STRADA gearbox, race and traffic systems retained',drive.includes('paddle(direction)')&&drive.includes('updateTraffic')&&drive.includes('scoreRace'))
 check('ZA save namespace active',main.includes('za-racing-save-v1'))
 check('ZA Racing title active',index.includes('Z.A Racing — Passo Sera'))
