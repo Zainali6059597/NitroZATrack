@@ -76,7 +76,7 @@ const entryBundle=bundleStats.find(x=>x.name.startsWith('index-'))
 const rendererBundle=bundleStats.find(x=>x.name.startsWith('renderer-'))
 check('Main entry is smaller than the previous 417.97 KB baseline',!!entryBundle&&entryBundle.size<417.97*1024)
 check('Lazy renderer is smaller than the previous 782.54 KB baseline',!!rendererBundle&&rendererBundle.size<782.54*1024)
-\nfor(const c of checks)console.log((c.ok?'PASS ':'FAIL ')+c.name)
+for(const c of checks)console.log((c.ok?'PASS ':'FAIL ')+c.name)
 const failed=checks.filter(c=>!c.ok)
 console.log('STRADA migration validation: '+(checks.length-failed.length)+'/'+checks.length+' passed.')
 if(failed.length)process.exitCode=1
