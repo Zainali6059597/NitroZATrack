@@ -132,7 +132,7 @@ const required = [
   ['dynamic instanced scenery updates', 'updateRoadsideInstances(roadOffset)'],
   ['GPU shadow map budget disabled', 'renderer.shadowMap.enabled=false'],
   ['low-power renderer context options', "powerPreference:'low-power'"],
-  ['bounded render pixel ratio', 'Math.sqrt(1600000/(innerWidth*innerHeight))'],
+  ['bounded render pixel ratio', 'Math.sqrt(900000/(innerWidth*innerHeight))'],
   ['vehicle material disposal helper', 'function disposeVehicleModel(model)'],
   ['audit-only vehicle material cleanup', 'disposeVehicleModel(auditedModel)'],
   ['vehicle switch material cleanup', 'disposeVehicleModel(carMesh)'],
@@ -143,7 +143,7 @@ const required = [
   ['reduced GPU pixel budget', 'Math.sqrt(900000/(innerWidth*innerHeight))'],
   ['render FPS counts successful GPU frames only', 'renderer.render(scene,camera);renderDiagnostics.frameCount++;diagnosticFrameCount++'],
   ['visible Build 34.2 runtime stamp', 'WHEEL RIG AUDIT · 7 ASSETS · BUILD 34.2'],
-  ['renderer diagnostics expose GPU resource counts', "' · GPU '+renderDiagnostics.gpuGeometries+'G/'+renderDiagnostics.gpuTextures+'T · losses '"]
+  ['renderer diagnostics expose GPU resource counts', "' · GPU '+renderDiagnostics.gpuGeometries+'G/'+renderDiagnostics.gpuTextures+'T · losses '"],
   ['GPU geometry and texture counters', 'gpuGeometries:renderer.info.memory.geometries,gpuTextures:renderer.info.memory.textures'],
   ['compact tree canopy instance indexing', 'let canopyDarkCount=0,canopyLightCount=0'],
   ['tree canopy instance counts match populated slots', 'treeCanopyA.count=canopyDarkCount;treeCanopyAAlt.count=canopyLightCount']
