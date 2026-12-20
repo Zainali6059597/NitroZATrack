@@ -189,7 +189,7 @@ const required = [
   ['shader compile errors captured', 'renderDiagnostics.shaderCompileError='],
   ['main GPU renderer and context attributes visible', "' · ATTR '+JSON.stringify(renderDiagnostics.contextAttributes)"],
   ['main GPU renderer identity visible', "' · GPU '+renderDiagnostics.gpuRenderer"],
-  ['context-loss status message visible', "' · LOSS '+(renderDiagnostics.contextLossStatusMessage||'none')"]
+  ['context-loss status message visible', "' · LOSS '+(renderDiagnostics.contextLossStatusMessage||'none')"],
   ['vehicle materials are cloned once per source material', 'materialCloneCache=new Map()'],
   ['shared cloned materials preserve paint editing', 'materialCloneCache.get(m.uuid)'],
   ['static vehicle geometry merge utility', "import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js'"],
