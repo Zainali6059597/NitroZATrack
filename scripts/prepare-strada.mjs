@@ -59,6 +59,35 @@ function boxyUtilityBody(){
   add(.22,.17,.07,.61,.99,-2.08,10)
   add(.09,.12,3.65,-.92,.51,0,2)
   add(.09,.12,3.65,.92,.51,0,2)
+  // Glazed upright cabin, squared windows and utility roof details.
+  add(1.48,.34,.045,0,1.39,-.392,10)
+  add(1.48,.34,.045,0,1.39,1.712,10)
+  add(.045,.33,1.35,-.887,1.39,.66,10)
+  add(.045,.33,1.35,.887,1.39,.66,10)
+  // Flat bonnet ribs, wheel-arch cladding and door protection.
+  add(.16,.075,1.06,-.57,1.355,-1.34,2)
+  add(.16,.075,1.06,.57,1.355,-1.34,2)
+  add(.18,.16,.72,-.91,.82,-1.38,2)
+  add(.18,.16,.72,.91,.82,-1.38,2)
+  add(.18,.16,.72,-.91,.82,1.35,2)
+  add(.18,.16,.72,.91,.82,1.35,2)
+  add(.12,.22,.24,-.99,1.36,-.72,4)
+  add(.12,.22,.24,.99,1.36,-.72,4)
+  add(1.55,.09,.12,0,1.88,.66,4)
+  add(.12,.11,2.02,-.78,1.91,.66,4)
+  add(.12,.11,2.02,.78,1.91,.66,4)
+  const addCylinder=(radius,height,x,y,z,finish)=>{
+    const g=new T.CylinderGeometry(radius,radius,height,20,1,false)
+    g.rotateX(Math.PI/2)
+    g.translate(x,y,z)
+    const tag=new Float32Array(g.getAttribute('position').count*2)
+    for(let i=0;i<tag.length/2;i++){tag[i*2]=finish;tag[i*2+1]=1}
+    g.setAttribute('finish',new T.BufferAttribute(tag,2))
+    parts.push(g)
+  }
+  // Rear-mounted spare wheel and machined centre cap.
+  addCylinder(.355,.16,0,1.12,2.20,1)
+  addCylinder(.105,.18,0,1.12,2.305,4)
   let vertexCount=0,indexCount=0
   for(const g of parts){vertexCount+=g.getAttribute('position').count;indexCount+=g.index.count}
   const positions=new Float32Array(vertexCount*3),normals=new Float32Array(vertexCount*3)
@@ -109,12 +138,23 @@ await edit('src/chassis.js',s=>{
 },'seven chassis profiles')
 await edit('src/chassis.js',s=>once(s,/\[\.151,\.092,\.243\]\[s\.carId\]/,'[.151,.092,.243][s.carId%3]','shift timing index'),'shift timing index')
 await edit('src/chassis.js',s=>{
+  s=once(s,'function powertrain(s,cfg,dt){',
+    `export function launchControlActive(s,back,speed){
+  return !s.wrecked&&!back&&speed<1.5&&s.throttle>.55&&s.brake>.55
+}
+
+// Brake-hold launch logic is pure and separately validated.
+function powertrain(s,cfg,dt){`,'launch-control predicate')
   s=once(s,'const throttle=back?(s.reverseHold>.39?s.brake:0):s.throttle',
+    `const launch=launchControlActive(s,back,speed)
+  s.launchControl=launch
+  const throttle=launch?0:back?(s.reverseHold>.39?s.brake:0):s.throttle`,'brake-hold launch torque')
     `const launch=!s.wrecked&&!back&&speed<1.5&&s.throttle>.55&&s.brake>.55
   s.launchControl=launch
   const throttle=launch?0:back?(s.reverseHold>.39?s.brake:0):s.throttle`,'brake-hold launch torque')
   s=once(s,'const clutch=max(idle,idle+throttle*(2230+hand*2290)-speed*119)',
     `const clutch=launch?max(idle,rev*.55):max(idle,idle+throttle*(2230+hand*2290)-speed*119)`,'launch rpm hold')
+  s=once(s,'reverseHold:0,','reverseHold:0,launchControl:false,','launch state initialization')
   s=once(s,'reverseHold:0,','reverseHold:0,launchControl:false,','launch state initialization')
   return s
 },'launch control brake hold and release')
