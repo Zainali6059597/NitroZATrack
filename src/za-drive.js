@@ -732,7 +732,7 @@ function update(dt){
  updateEngineAudio()
 }
 function cameraUpdate(dt){
- if(!driving){camera.fov=THREE.MathUtils.damp(camera.fov,48,2.4,dt);camera.updateProjectionMatrix();carAnchor.rotation.y+=dt*.22;camera.position.lerp(new THREE.Vector3(6.8,3.1,7.4),1-Math.exp(-dt*2.6));camera.lookAt(carAnchor.position.x,.85,0);return}
+ if(!driving){camera.fov=THREE.MathUtils.damp(camera.fov,48,2.4,dt);camera.updateProjectionMatrix();carAnchor.rotation.y+=dt*.22;camera.position.lerp(new THREE.Vector3(4.8,2.8,6.8),1-Math.exp(-dt*2.6));camera.lookAt(carAnchor.position.x,.85,0);return}
  const target=new THREE.Vector3(carAnchor.position.x,carAnchor.position.y+1.0,0)
  const modes=[new THREE.Vector3(0,4.2,9.7),new THREE.Vector3(0,1.18,.12),new THREE.Vector3(0,2.75,6.1),new THREE.Vector3(0,6.2,15)]
  const speedRatio=Math.min(Math.abs(speed)/Math.max(CARS[selected].top,1),1)
@@ -749,7 +749,7 @@ function cameraUpdate(dt){
  camera.lookAt(target.x+lateralVelocity*.045+Math.sign(lateralVelocity)*cameraImpact*.08, cameraMode===1?carAnchor.position.y+1.16:carAnchor.position.y+1.0, lookAhead)
  camera.rotateZ(cameraRoll)
 }
-camera.position.set(6.8,3.1,7.4);camera.lookAt(carAnchor.position.x,.85,0)
+camera.position.set(4.8,2.8,6.8);camera.lookAt(carAnchor.position.x,.85,0)
 let last=performance.now()
 function frame(now){requestAnimationFrame(frame);const dt=Math.min((now-last)/1000,.04);last=now;try{update(dt);cameraUpdate(dt);const gl=renderer.getContext(),canRender=!document.hidden&&!renderDiagnostics.contextLost&&!gl.isContextLost();if(canRender){stradaCompat.render();renderDiagnostics.frameCount++;diagnosticFrameCount++;renderDiagnostics.lastRenderError=null}if(renderDiagnostics.frameCount%15===0||renderDiagnostics.contextLost||gl.isContextLost())inspectRenderState(now)}catch(error){renderDiagnostics.lastRenderError=String(error?.message||error);console.error('ZA Racing render loop error:',error);inspectRenderState(now)}}
 inspectRenderState(performance.now())
