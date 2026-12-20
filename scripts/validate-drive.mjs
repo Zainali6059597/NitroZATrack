@@ -139,7 +139,9 @@ const required = [
   ['context loss event counter', 'renderDiagnostics.contextLossCount++'],
   ['context restoration renderer resize', 'renderDiagnostics.contextRestoredAt=performance.now()'],
   ['render loop suspends on lost context', 'renderDiagnostics.contextLost||renderer.getContext().isContextLost()'],
-  ['GPU geometry and texture counters', 'gpuGeometries:renderer.info.memory.geometries,gpuTextures:renderer.info.memory.textures']
+  ['GPU geometry and texture counters', 'gpuGeometries:renderer.info.memory.geometries,gpuTextures:renderer.info.memory.textures'],
+  ['compact tree canopy instance indexing', 'let canopyDarkCount=0,canopyLightCount=0'],
+  ['tree canopy instance counts match populated slots', 'treeCanopyA.count=canopyDarkCount;treeCanopyAAlt.count=canopyLightCount']
 ]
 const missing = required.filter(([, token]) => !source.includes(token)).map(([label]) => label)
 const assets = [...source.matchAll(/asset:'\.\/assets\/cars\/([^']+\.glb)'/g)].map(match => match[1])
