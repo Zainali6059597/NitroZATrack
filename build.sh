@@ -59,11 +59,12 @@ test -s "$STRADA_DIR/src/main.js"
 test -s "$STRADA_DIR/LICENSE"
 cp "$STRADA_DIR/LICENSE" "$ROOT/dist/STRADA-LICENSE.txt"
 
-# Build STRADA as the real playable game at /strada/; preserve the Z.A prototype
-# at /za-drive.html for comparison and development.
+# Build STRADA directly into the deployment root. Its original index.html and
+# bundled runtime become ZA Racing's homepage/game; no landing-page CTA or
+# navigation to a separate /strada route.
 (
   cd "$STRADA_DIR"
   npm ci --no-audit --no-fund
-  npm run build -- --outDir "$ROOT/dist/strada"
+  npm run build -- --base=./ --outDir "$ROOT/dist"
 )
 cp "$ROOT/STRADA-LICENSE.txt" "$ROOT/dist/STRADA-LICENSE.txt"
