@@ -32,12 +32,64 @@ const cars=`export const lineup = [
   {name:'Mercedes-Benz G-Wagon', year:'2025', type:'Twin-turbo V8', power:577, weight:2485, speed:220, grip:.90, edge:.86, tint:6},
 ]`
 await edit('src/motor.js',s=>once(s,/export const lineup = \[[\s\S]*?\n\]/,cars,'seven-car lineup'),'seven-car lineup')
+const utilityBodyHelper = `
+function boxyUtilityBody(){
+  const parts=[]
+  const add=(w,h,d,x,y,z,finish=0)=>{
+    const g=new T.BoxGeometry(w,h,d)
+    g.translate(x,y,z)
+    const count=g.getAttribute('position').count
+    const tag=new Float32Array(count*2)
+    for(let i=0;i<count;i++){tag[i*2]=finish;tag[i*2+1]=1}
+    g.setAttribute('finish',new T.BufferAttribute(tag,2))
+    parts.push(g)
+  }
+  add(1.78,.56,4.18,0,.70,0,0)
+  add(1.76,.38,1.28,0,1.14,-1.35,0)
+  add(1.70,.82,2.02,0,1.30,.66,0)
+  add(1.72,.12,2.12,0,1.77,.66,2)
+  add(.035,.39,1.68,-.866,1.39,.66,1)
+  add(.035,.39,1.68,.866,1.39,.66,1)
+  add(1.62,.39,.035,0,1.39,-.365,1)
+  add(1.62,.39,.035,0,1.39,1.685,1)
+  add(1.88,.20,.20,0,.48,-2.15,4)
+  add(1.88,.20,.20,0,.48,2.15,4)
+  add(.10,.14,.07,0,.98,-2.08,2)
+  add(.22,.17,.07,-.61,.99,-2.08,10)
+  add(.22,.17,.07,.61,.99,-2.08,10)
+  add(.09,.12,3.65,-.92,.51,0,2)
+  add(.09,.12,3.65,.92,.51,0,2)
+  let vertexCount=0,indexCount=0
+  for(const g of parts){vertexCount+=g.getAttribute('position').count;indexCount+=g.index.count}
+  const positions=new Float32Array(vertexCount*3),normals=new Float32Array(vertexCount*3)
+  const finishes=new Float32Array(vertexCount*2),indices=new Uint32Array(indexCount)
+  let vo=0,io=0
+  for(const g of parts){
+    const pos=g.getAttribute('position').array,norm=g.getAttribute('normal').array
+    const finish=g.getAttribute('finish').array
+    positions.set(pos,vo*3);normals.set(norm,vo*3);finishes.set(finish,vo*2)
+    for(const index of g.index.array)indices[io++]=index+vo
+    vo+=g.getAttribute('position').count
+    g.dispose()
+  }
+  const body=new T.BufferGeometry()
+  body.setAttribute('position',new T.BufferAttribute(positions,3))
+  body.setAttribute('normal',new T.BufferAttribute(normals,3))
+  body.setAttribute('finish',new T.BufferAttribute(finishes,2))
+  body.setIndex(new T.BufferAttribute(indices,1))
+  body.computeBoundingSphere()
+  return body
+}
+`
+await edit('src/motor.js',s=>once(s,'export async function vehicleData(id,lite=false){',utilityBodyHelper+'\nexport async function vehicleData(id,lite=false){','custom utility body helper'),'custom utility body helper')
 await edit('src/motor.js',s=>{
   s=once(s,/const res=await binary\('\.\/models\/'\+id\+\(lite\?'-lite':''\)\+'\.car'\)/,
-    `const modelId=[0,1,2,3,4,5,1][id]??0
+    `const modelId=[0,1,2,3,4,5,5][id]??0
   let res=await binary('./models/'+modelId+(lite?'-lite':'')+'.car')
-  if(!res.ok&&!lite&&modelId>=3)res=await binary('./models/'+modelId+'-lite.car')`,'six distinct model bodies plus seventh fallback')
+  if(!res.ok&&!lite&&modelId>=3)res=await binary('./models/'+modelId+'-lite.car')`,'six STRADA bodies plus distinct seventh utility body')
   s=once(s,/const label=localVehicles\[id-3\]\?\?lineup\[id\]\?\.name/,"const label=lineup[id]?.name??localVehicles[id-3]",'player vehicle labels')
+  s=once(s,/return prepareCalipers\(\{id:id%3,variant,label,lite,offset,radius,frontRadius,rear,front,tail,body:group\(\),wheel:group\(\)\}\)/,
+    'const sourceBody=group(),wheel=group()\\n  const body=id===6?boxyUtilityBody():sourceBody\\n  return prepareCalipers({id:id%3,variant,label,lite,offset,radius,frontRadius,rear,front,tail,body,wheel})','seventh utility body selection')
   return s
 },'vehicle body mapping')
 await edit('src/renderer.js',s=>once(s,/new Motor\(this\.trafficData\[id\],/,'new Motor(this.trafficData[id%this.trafficData.length],','seven-car reflector fallback'),'seven-car reflector fallback')
@@ -53,12 +105,15 @@ await edit('src/chassis.js',s=>{
 },'seven chassis profiles')
 await edit('src/chassis.js',s=>once(s,/\[\.151,\.092,\.243\]\[s\.carId\]/,'[.151,.092,.243][s.carId%3]','shift timing index'),'shift timing index')
 await edit('src/chassis.js',s=>{
-  s=once(s,'const clutch=max(idle,idle+throttle*(2230+hand*2290)-speed*119)',
+  s=once(s,'const throttle=back?(s.reverseHold>.39?s.brake:0):s.throttle',
     `const launch=!s.wrecked&&!back&&speed<1.5&&s.throttle>.55&&s.brake>.55
   s.launchControl=launch
-  const clutch=launch?max(idle,rev*.52):max(idle,idle+throttle*(2230+hand*2290)-speed*119)`,'brake-torque launch control')
+  const throttle=launch?0:back?(s.reverseHold>.39?s.brake:0):s.throttle`,'brake-hold launch torque')
+  s=once(s,'const clutch=max(idle,idle+throttle*(2230+hand*2290)-speed*119)',
+    `const clutch=launch?max(idle,rev*.55):max(idle,idle+throttle*(2230+hand*2290)-speed*119)`,'launch rpm hold')
+  s=once(s,'reverseHold:0,','reverseHold:0,launchControl:false,','launch state initialization')
   return s
-},'launch control')
+},'launch control brake hold and release')
 await edit('src/ride.js',s=>{
   s=once(s,/const skimStart=\[33,30\.5,34\]/,'const skimStart=[33,30.5,34,33,39,32,40]','tyre aquaplaning thresholds')
   const addition=[
