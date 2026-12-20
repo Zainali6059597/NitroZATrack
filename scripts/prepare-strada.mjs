@@ -89,7 +89,7 @@ await edit('src/motor.js',s=>{
   if(!res.ok&&!lite&&modelId>=3)res=await binary('./models/'+modelId+'-lite.car')`,'six STRADA bodies plus distinct seventh utility body')
   s=once(s,/const label=localVehicles\[id-3\]\?\?lineup\[id\]\?\.name/,"const label=lineup[id]?.name??localVehicles[id-3]",'player vehicle labels')
   s=once(s,/return prepareCalipers\(\{id:id%3,variant,label,lite,offset,radius,frontRadius,rear,front,tail,body:group\(\),wheel:group\(\)\}\)/,
-    'const sourceBody=group(),wheel=group()\\n  const body=id===6?boxyUtilityBody():sourceBody\\n  return prepareCalipers({id:id%3,variant,label,lite,offset,radius,frontRadius,rear,front,tail,body,wheel})','seventh utility body selection')
+    'const sourceBody=group(),wheel=group()\n  const body=id===6?boxyUtilityBody():sourceBody\n  return prepareCalipers({id:id%3,variant,label,lite,offset,radius,frontRadius,rear,front,tail,body,wheel})','seventh utility body selection')
   return s
 },'vehicle body mapping')
 await edit('src/renderer.js',s=>once(s,/new Motor\(this\.trafficData\[id\],/,'new Motor(this.trafficData[id%this.trafficData.length],','seven-car reflector fallback'),'seven-car reflector fallback')
