@@ -6,6 +6,7 @@ const source = fs.readFileSync(path, 'utf8')
 const required = [
   ['Strada fidelity module imported by ZA renderer', "from './strada-fidelity.js'"],
   ['isolated Strada compatibility adapter imported', "from './strada-compat.js'"],
+  ['adapter initialized after ZA road creation', 'roadGroup.add(road)\\nstradaCompat=new StradaCompatibilityAdapter'],
   ['adapter initialized with existing ZA scene and renderer', 'new StradaCompatibilityAdapter({renderer,scene,camera,canvas:driveCanvas,road'],
   ['adapter recreated with ZA renderer after context recovery', 'stradaCompat=new StradaCompatibilityAdapter({renderer,scene,camera,canvas:driveCanvas,road'],
   ['main frame loop renders through compatibility adapter', 'stradaCompat.render();renderDiagnostics.frameCount++'],
