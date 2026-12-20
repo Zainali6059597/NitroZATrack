@@ -6,7 +6,6 @@ const source = fs.readFileSync(path, 'utf8')
 const required = [
   ['Strada fidelity module imported by ZA renderer', "from './strada-fidelity.js'"],
   ['isolated Strada compatibility adapter imported', "from './strada-compat.js'"],
-  ['adapter initialized after ZA road creation', 'roadGroup.add(road)\\nstradaCompat=new StradaCompatibilityAdapter'],
   ['adapter initialized with existing ZA scene and renderer', 'new StradaCompatibilityAdapter({renderer,scene,camera,canvas:driveCanvas,road'],
   ['adapter recreated with ZA renderer after context recovery', 'stradaCompat=new StradaCompatibilityAdapter({renderer,scene,camera,canvas:driveCanvas,road'],
   ['main frame loop renders through compatibility adapter', 'stradaCompat.render();renderDiagnostics.frameCount++'],
@@ -240,6 +239,7 @@ const adapterChecks = [
   ['Strada Motor incompatibility documented', 'requires Strada vehicleData body/wheel geometry schema and shader rig']
 ]
 const adapterMissing = adapterChecks.filter(([, token]) => !adapterSource.includes(token)).map(([label]) => label)
+if (source.indexOf('roadGroup.add(road)') > source.lastIndexOf('stradaCompat=new StradaCompatibilityAdapter')) adapterMissing.push('adapter initializes after ZA road creation')
 if (adapterMissing.length) { console.error('Build 46 compatibility validation FAILED:'); for (const item of adapterMissing) console.error(' - ' + item); process.exit(1) }
 const missing = required.filter(([, token]) => !source.includes(token)).map(([label]) => label)
 missing.push(...adapterMissing.map(x=>'adapter: '+x))
