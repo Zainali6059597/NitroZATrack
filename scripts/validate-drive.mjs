@@ -197,7 +197,7 @@ const required = [
   ['main GPU renderer and context attributes visible', "' · ATTR '+JSON.stringify(renderDiagnostics.contextAttributes)"],
   ['main GPU renderer identity visible', "' · GPU '+renderDiagnostics.gpuRenderer"],
   ['context-loss status message visible', "' · LOSS '+(renderDiagnostics.contextLossStatusMessage||'none')"],
-  ['lost renderer context explicitly force-released', 'previousRenderer.dispose()'],
+  ['lost renderer context is disposed after clearing references', 'previousRenderer?.dispose()'],
   ['renderer recreation waits one animation frame after release', 'requestAnimationFrame(()=>requestAnimationFrame(()=>setTimeout(createReplacement,900)))'],
   ['renderer recovery stage distinguishes native restore and recreation', "' · RECOVERY '+renderDiagnostics.recoveryStage"],
   ['automatic rebuild attempts increment before recreation', 'renderDiagnostics.rebuildAttempts++;rebuildRenderer(canvas)'],
