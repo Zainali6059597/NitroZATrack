@@ -181,7 +181,7 @@ const required = [
   ['renderer context uses browser default power selection', "powerPreference:'default'"],
   ['fresh probe matches renderer depth and premultiplied alpha attributes', 'depth:true,stencil:false,premultipliedAlpha:true'],
   ['fresh probe reports GPU renderer identity', 'result.renderer=debugInfo?gl.getParameter(debugInfo.UNMASKED_RENDERER_WEBGL)'],
-  ['visible stage test reports unavailable main context', 'GPU STAGES · BLOCKED · MAIN WEBGL CONTEXT UNAVAILABLE']
+  ['visible stage test reports unavailable main context', 'GPU STAGES · BLOCKED · MAIN WEBGL CONTEXT UNAVAILABLE'],
   ['vehicle materials are cloned once per source material', 'materialCloneCache=new Map()'],
   ['shared cloned materials preserve paint editing', 'materialCloneCache.get(m.uuid)'],
   ['static vehicle geometry merge utility', "import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js'"],
@@ -190,7 +190,7 @@ const required = [
   ['wheel pivot subtrees are excluded from static mesh merge', 'isWheelSubtree(node)'],
   ['skinned and morph-target geometry excluded from merge', 'node.isSkinnedMesh||node.skeleton||node.morphTargetInfluences'],
   ['source geometry clones disposed after merge', 'bucket.items.forEach(item=>item.geometry.dispose())'],
-  ['optimized vehicle mesh counts reported', 'meshOptimization={sourceStaticMeshCount,mergedStaticMeshCount,retainedMeshCount:0}'],
+  ['optimized vehicle mesh counts reported', 'meshOptimization={sourceTotalMeshCount,sourceStaticMeshCount,removedStaticMeshCount,mergedStaticMeshCount,retainedMeshCount:0}'],
   ['wheel rig audit exposes mesh optimization report', 'meshOptimization:model.userData.meshOptimization'],
   ['vehicle mesh reduction compares total before and after', "' · TOTAL '+mesh.sourceTotalMeshCount+' → '+mesh.retainedMeshCount"],
   ['progressive render-stage test function', 'async function runProgressiveRenderTest()'],
