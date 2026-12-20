@@ -62,6 +62,11 @@ check('Three.js extracted to a dedicated engine chunk',assetFiles.some(name=>nam
 check('Heavy renderer emitted as a separate lazy chunk',assetFiles.some(name=>name.startsWith('renderer-')&&name.endsWith('.js')))
 check('World, cockpit, effects and vehicle modules are split into dedicated chunks',['strada-world','strada-cockpit','strada-effects','strada-vehicles'].every(prefix=>assetFiles.some(name=>name.startsWith(prefix+'-')&&name.endsWith('.js'))))
 check('Independent audio DSP modules are emitted as a dedicated chunk',assetFiles.some(name=>name.startsWith('strada-audio-dsp-')&&name.endsWith('.js')))
+for(const [label,file] of [['road hardware','road-hardware.js'],['sign kits','sign-kits.js'],['road bands','road-bands.js']]){
+  const moduleSource=await read('src/'+file)
+  check('Isolated '+label+' module has no relative imports',!/(?:import|export)\\s+(?:[^'"]*?\\s+from\\s+)?['"]\\.\\.?\\//.test(moduleSource))
+  check('Isolated '+label+' chunk is emitted',assetFiles.some(name=>name.startsWith('strada-'+(label==='road hardware'?'road-hardware':label==='sign kits'?'sign-kits':'road-bands')+'-')&&name.endsWith('.js')))
+}
 for(const c of checks)console.log((c.ok?'PASS ':'FAIL ')+c.name)
 const failed=checks.filter(c=>!c.ok)
 console.log('STRADA migration validation: '+(checks.length-failed.length)+'/'+checks.length+' passed.')
