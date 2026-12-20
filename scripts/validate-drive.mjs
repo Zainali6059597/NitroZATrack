@@ -274,6 +274,18 @@ const previewChecks = [
 ]
 const previewMissing = previewChecks.filter(([label, token]) => !(label.includes('camera') ? source.includes(token) : css.includes(token))).map(([label]) => label)
 missing.push(...previewMissing)
+const modelPreviewChecks = [
+  ['GLB loader reports loading state', "modelPreviewDiagnostics.state='loading'"],
+  ['GLB load failures expose error details', "modelPreviewDiagnostics.state='failed'"],
+  ['successful GLB load reports selected asset', "modelPreviewDiagnostics.loadedAsset=spec.asset"],
+  ['loaded car reports mesh and material counts', 'modelPreviewDiagnostics.meshCount=previewMeshes'],
+  ['render loop counts visible car meshes', 'carVisibleMeshCount'],
+  ['vehicle bounds are tested against camera frustum', 'frustum.intersectsBox(bounds)'],
+  ['runtime preview diagnostics are exposed to browser', 'window.__ZA_MODEL_PREVIEW_DIAGNOSTICS__'],
+  ['render status combines model and GPU diagnostics', "'MODEL '+modelPreviewDiagnostics.state.toUpperCase()"]
+]
+const modelPreviewMissing = modelPreviewChecks.filter(([, token]) => !source.includes(token)).map(([label]) => label)
+missing.push(...modelPreviewMissing)
 const assets = [...source.matchAll(/asset:'\.\/assets\/cars\/([^']+\.glb)'/g)].map(match => match[1])
 if (assets.length !== 7) missing.push(`seven vehicle asset profiles (found ${assets.length})`)
 if (!source.includes("wheelAuditRegistry.set(spec.name,{...model.userData.wheelRigReport,status:'success',error:null})")) missing.push('per-vehicle runtime audit registry write')
