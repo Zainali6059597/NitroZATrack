@@ -1,0 +1,5 @@
+node_modules/
+dist/
+.strada-runtime/
+.strada-source.tar.gz
+.env
