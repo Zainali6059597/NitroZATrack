@@ -331,7 +331,7 @@ const diagnosticSource = fs.readFileSync(new URL('../src/webgl-diagnostics.js', 
 const diagnosticHtml = fs.readFileSync(new URL('../webgl-diagnostics.html', import.meta.url), 'utf8')
 const diagnosticCss = fs.readFileSync(new URL('../src/webgl-diagnostics.css', import.meta.url), 'utf8')
 const diagnosticChecks = [
-  ['isolated Build 43 diagnostic page', 'BUILD 43 · ISOLATED GPU LAB'],
+  ['isolated Build 55 diagnostic page', 'BUILD 55 · ISOLATED GPU LAB'],
   ['raw WebGL2 context creation', "getContext('webgl2'"],
   ['raw WebGL clear and readback', 'gl.readPixels(0,0,1,1,gl.RGBA,gl.UNSIGNED_BYTE,pixel)'],
   ['raw WebGL error and context checks', 'gl.isContextLost()'],
