@@ -79,8 +79,10 @@ function rebuildRenderer(lostCanvas){
  renderDiagnostics.recoveryStage='WAITING FOR GPU SLOT'
  const previousRenderer=renderer,replacement=lostCanvas.cloneNode(false)
  replacement.id='drive-world';lostCanvas.replaceWith(replacement);driveCanvas=replacement;driveCanvas.tabIndex=0
- // The old context is already lost. Do not force another loss while the browser is recovering its GPU process.
- try{previousRenderer.dispose()}catch(disposeError){console.warn('Old lost WebGL renderer disposal:',disposeError)}
+ // Drop every live reference to the old renderer before asking the browser for another GPU context.
+ renderer=null;stradaCompat=null;renderDiagnostics.rendererReady=false
+ if(typeof window!=='undefined')delete window.__ZA_STRADA_COMPAT__
+ try{previousRenderer?.dispose()}catch(disposeError){console.warn('Old lost WebGL renderer disposal:',disposeError)}
  const createReplacement=()=>{
   let candidate=null
   try{
@@ -778,7 +780,7 @@ function cameraUpdate(dt){
 }
 camera.position.set(4.8,2.8,6.8);camera.lookAt(carAnchor.position.x,.85,0)
 let last=performance.now()
-function frame(now){requestAnimationFrame(frame);const dt=Math.min((now-last)/1000,.04);last=now;try{update(dt);cameraUpdate(dt);const gl=renderer.getContext(),canRender=!document.hidden&&!renderDiagnostics.contextLost&&!gl.isContextLost();if(canRender&&stradaCompat.render()&&!gl.isContextLost()){renderDiagnostics.frameCount++;diagnosticFrameCount++;renderDiagnostics.lastRenderError=null}if(renderDiagnostics.frameCount%15===0||renderDiagnostics.contextLost||gl.isContextLost())inspectRenderState(now)}catch(error){renderDiagnostics.lastRenderError=String(error?.message||error);console.error('ZA Racing render loop error:',error);inspectRenderState(now)}}
+function frame(now){requestAnimationFrame(frame);const dt=Math.min((now-last)/1000,.04);last=now;try{update(dt);cameraUpdate(dt);if(!renderer||!stradaCompat)return;const gl=renderer.getContext(),canRender=!document.hidden&&!renderDiagnostics.contextLost&&!gl.isContextLost();if(canRender&&stradaCompat.render()&&!gl.isContextLost()){renderDiagnostics.frameCount++;diagnosticFrameCount++;renderDiagnostics.lastRenderError=null}if(renderDiagnostics.frameCount%15===0||renderDiagnostics.contextLost||gl.isContextLost())inspectRenderState(now)}catch(error){renderDiagnostics.lastRenderError=String(error?.message||error);console.error('ZA Racing render loop error:',error);if(renderer)inspectRenderState(now)}}
 inspectRenderState(performance.now())
 requestAnimationFrame(frame)
 addEventListener('resize',()=>{camera.aspect=innerWidth/innerHeight;camera.updateProjectionMatrix();renderer.setPixelRatio(Math.max(.65,Math.min(devicePixelRatio,mobileRender?.82:1,Math.sqrt(520000/(innerWidth*innerHeight)))));renderer.setSize(innerWidth,innerHeight,false);stradaCompat?.resize();inspectRenderState(performance.now())})
