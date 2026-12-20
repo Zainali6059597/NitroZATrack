@@ -32,7 +32,7 @@ const cars=`export const lineup = [
 ]`
 await edit('src/motor.js',s=>once(s,/export const lineup = \[[\s\S]*?\n\]/,cars,'seven-car lineup'),'seven-car lineup')
 await edit('src/motor.js',s=>{
-  s=once(s,/const res=await binary\('\.\/models\/'\+id\+\(lite\?' -lite':' '\)\+'\.car'\)/,
+  s=once(s,/const res=await binary\('\.\/models\/'\+id\+\(lite\?'-lite':''\)\+'\.car'\)/,
     "const modelId=lite?id:([0,1,2,0,4,1,5][id]??id)\n  const res=await binary('./models/'+modelId+(lite?'-lite':'')+'.car')",'vehicle asset selection')
   s=once(s,/const label=localVehicles\[id-3\]\?\?lineup\[id\]\?\.name/,
     "const label=lite&&id>=3?localVehicles[id-3]:lineup[id]?.name??localVehicles[id-3]",'vehicle labels')
