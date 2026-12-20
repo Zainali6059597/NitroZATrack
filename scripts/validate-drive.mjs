@@ -112,7 +112,7 @@ const required = [
   ['wheel alignment correction is measured and reported', 'w.alignmentCorrection=+correction.toFixed(4)'],
   ['wheel alignment correction maximum is reported', 'maxAlignmentCorrection=+maxAlignmentCorrection.toFixed(4)'],
   ['renderer initialization diagnostics', 'rendererInitError=null'],
-  ['canvas and WebGL context diagnostics', 'driveCanvas.addEventListener(\'webglcontextlost\''),
+  ['canvas and WebGL context diagnostics', "driveCanvas.addEventListener('webglcontextlost'"],
   ['live renderer frame and draw-call telemetry', 'renderer.info.render.calls'],
   ['visible mesh and scene diagnostics', 'visibleMeshes,totalMeshes'],
   ['camera direction and vehicle bounds diagnostics', 'cameraDirection:direction.toArray()'],
