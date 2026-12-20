@@ -7,14 +7,19 @@ const dist=resolve(process.argv[3]||'dist')
 const read=async p=>readFile(resolve(source,p),'utf8')
 const checks=[]
 function check(name,ok){checks.push({name,ok:!!ok})}
-const [index,motor,chassis,ride,thermals,drive,renderer,menu,main]=await Promise.all([
+const [index,motor,chassis,ride,thermals,drive,renderer,menu,main,traffic,weather,light,audio,engine]=await Promise.all([
   read('index.html'),read('src/motor.js'),read('src/chassis.js'),read('src/ride.js'),
-  read('src/thermals.js'),read('src/drive.js'),read('src/renderer.js'),read('src/menu.js'),read('src/main.js')
+  read('src/thermals.js'),read('src/drive.js'),read('src/renderer.js'),read('src/menu.js'),read('src/main.js'),
+  read('src/traffic.js'),read('src/weather.js'),read('src/light.js'),read('src/audio.js'),read('src/engine.js')
 ])
 check('STRADA boot entry retained',index.includes('./src/boot.js'))
 check('STRADA full renderer retained',renderer.includes('export class Renderer')&&renderer.includes('new T.WebGLRenderer'))
 check('STRADA original drive simulation retained',drive.includes('export class Drive')&&drive.includes('stepChassis'))
 check('STRADA world and route renderer retained',renderer.includes('new Landscape()')&&renderer.includes('new LightRig(maps)'))
+check('Meridian-style live traffic remains connected to the drive simulation',drive.includes("from './traffic.js'")&&drive.includes('updateTraffic(this,dt)')&&traffic.includes('export function updateTraffic(s,dt)'))
+check('Dynamic rain rendering remains connected to the world renderer',renderer.includes("import {Rainfall} from './weather.js'")&&renderer.includes('new Rainfall(this.scene,this.u)')&&weather.includes('export class Rainfall'))
+check('Weather-responsive lighting remains active',light.includes("import {climate} from './climate.js'")&&light.includes('climate(this.local,this.weather,d)')&&light.includes('this.weather=0'))
+check('Synthesized engine, traffic and rain audio remain wired',main.includes('new AudioDirector(this.prefs)')&&audio.includes("from './engine.js'")&&engine.includes("from './sonic-weather.js'")&&engine.includes("from './sonic-traffic.js''))
 check('Seven named ZA garage cars',[
   'Porsche 911 Carrera S','Lamborghini Revuelto','McLaren 720S','Porsche 911 GT3 RS',
   'Land Rover Defender','Mercedes-AMG GT','Mercedes-Benz G-Wagon'
@@ -56,6 +61,7 @@ const assetFiles=await readdir(resolve(dist,'assets'))
 check('Three.js extracted to a dedicated engine chunk',assetFiles.some(name=>name.startsWith('three-engine-')&&name.endsWith('.js')))
 check('Heavy renderer emitted as a separate lazy chunk',assetFiles.some(name=>name.startsWith('renderer-')&&name.endsWith('.js')))
 check('World, cockpit, effects and vehicle modules are split into dedicated chunks',['strada-world','strada-cockpit','strada-effects','strada-vehicles'].every(prefix=>assetFiles.some(name=>name.startsWith(prefix+'-')&&name.endsWith('.js'))))
+check('Independent audio DSP modules are emitted as a dedicated chunk',assetFiles.some(name=>name.startsWith('strada-audio-dsp-')&&name.endsWith('.js')))
 for(const c of checks)console.log((c.ok?'PASS ':'FAIL ')+c.name)
 const failed=checks.filter(c=>!c.ok)
 console.log('STRADA migration validation: '+(checks.length-failed.length)+'/'+checks.length+' passed.')
