@@ -672,8 +672,8 @@ function update(dt){
  inputDiagnostics.left=!!c.left;inputDiagnostics.right=!!c.right;inputDiagnostics.steer=+steer.toFixed(3);inputDiagnostics.positionX=+positionX.toFixed(3);inputDiagnostics.speed=+speed.toFixed(2)
  const inputPanel=document.getElementById('za-input-diagnostics');if(inputPanel)inputPanel.textContent='INPUT · LEFT '+(inputDiagnostics.left?'ON':'OFF')+' · RIGHT '+(inputDiagnostics.right?'ON':'OFF')+' · STEER '+inputDiagnostics.steer+' · X '+inputDiagnostics.positionX+' · '+inputDiagnostics.speed+' KM/H'
  const speedFactor=.2+.8*Math.min(Math.abs(speed)/110,1)
- offroad=Math.abs(positionX)>5.95
- offroadBlend=THREE.MathUtils.damp(offroadBlend,THREE.MathUtils.clamp((Math.abs(positionX)-5.05)/1.2,0,1),4.8,dt)
+ offroad=Math.abs(positionX)>6.65
+ offroadBlend=THREE.MathUtils.damp(offroadBlend,THREE.MathUtils.clamp((Math.abs(positionX)-6.15)/.9,0,1),4.8,dt)
  offroad=offroadBlend>.52
  const surfaceGrip=THREE.MathUtils.lerp(1,.48*(spec.offroad||1),offroadBlend)
  const grip=spec.grip*surfaceGrip*(c.hand?.34:1)
@@ -686,17 +686,17 @@ function update(dt){
  lateralVelocity=THREE.MathUtils.clamp(lateralVelocity,-Math.max(1.8,Math.abs(speed)*.055),Math.max(1.8,Math.abs(speed)*.055))
  positionX+=lateralVelocity*dt
  if(c.hand&&speed>25)speed=Math.max(0,speed-3.8*dt)
- const edgeDepth=Math.max(0,Math.abs(positionX)-5.55)
+ const edgeDepth=Math.max(0,Math.abs(positionX)-6.55)
  if(edgeDepth>0){
-   const contact=THREE.MathUtils.clamp(edgeDepth/1.25,0,1),wallSide=Math.sign(positionX)
+   const contact=THREE.MathUtils.clamp(edgeDepth/.75,0,1),wallSide=Math.sign(positionX)
    const lateralImpact=Math.abs(lateralVelocity)*contact
    lateralVelocity-=wallSide*Math.min(10.5,edgeDepth*(3.4+Math.abs(speed)*.014))*dt
    lateralVelocity*=1-contact*.08
    speed-=Math.sign(speed||1)*(2.5+contact*12+lateralImpact*.22)*dt
    cameraImpact=Math.max(cameraImpact,contact*(.2+Math.min(.62,Math.abs(speed)/230)+Math.min(.22,lateralImpact*.025)))
  }
- if(Math.abs(positionX)>6.25){const wallSide=Math.sign(positionX),impactSpeed=Math.abs(lateralVelocity);positionX=wallSide*6.25;lateralVelocity=-wallSide*impactSpeed*.22;speed-=Math.sign(speed||1)*(18+impactSpeed*.45)*dt;cameraImpact=Math.max(cameraImpact,.72+Math.min(.25,impactSpeed*.02))}
- positionX=THREE.MathUtils.clamp(positionX,-6.25,6.25)
+ if(Math.abs(positionX)>7.15){const wallSide=Math.sign(positionX),impactSpeed=Math.abs(lateralVelocity);positionX=wallSide*7.15;lateralVelocity=-wallSide*impactSpeed*.22;speed-=Math.sign(speed||1)*(18+impactSpeed*.45)*dt;cameraImpact=Math.max(cameraImpact,.72+Math.min(.25,impactSpeed*.02))}
+ positionX=THREE.MathUtils.clamp(positionX,-7.15,7.15)
  driftAmount=THREE.MathUtils.clamp(Math.abs(lateralVelocity)*.22+(c.hand&&speed>30?.35:0),0,1)
  $('surface-state').textContent=offroad?'OFF-ROAD · LOW GRIP':'ASPHALT · HIGH GRIP'
  $('surface-state').classList.toggle('offroad',offroad)
