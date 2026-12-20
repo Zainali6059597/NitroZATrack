@@ -63,7 +63,7 @@ function runMinimalWebGLProbe(onReleased){
  publish();return result
 }
 function configureRenderer(target){
- target.setPixelRatio(Math.max(.65,Math.min(devicePixelRatio,mobileRender?.82:1,Math.sqrt(520000/(innerWidth*innerHeight)))))
+ target.setPixelRatio(Math.max(.65,stradaScreenScale(innerWidth,innerHeight,devicePixelRatio,mobileRender?.82:1,520000)))
  target.setSize(innerWidth,innerHeight,false)
  target.shadowMap.enabled=false;target.shadowMap.autoUpdate=false;target.info.autoReset=true
  target.outputColorSpace=THREE.SRGBColorSpace;target.toneMapping=THREE.ACESFilmicToneMapping;target.toneMappingExposure=1.08
