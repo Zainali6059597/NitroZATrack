@@ -190,4 +190,5 @@ await edit('index.html',s=>{
   s=once(s,/<div class="brand"><svg[\s\S]*?<\/svg><\/div>/,'<div class="brand zaBrand">Z.A <b>RACING</b></div>','brand mark')
   return s
 },'ZA branding')
-console.log('STRADA adaptation applied: seven garage profiles, expanded chassis/tyre/brake data, ZA branding and save namespace.')
+await edit('src/landscape.js',s=>once(s,"'./scatter-worker.js?worker&inline'","'./scatter-worker.js?worker'",'external scenery worker'),'external scenery worker bundle')
+console.log('STRADA adaptation applied: seven garage profiles, expanded chassis/tyre/brake data, ZA branding, save namespace and external scenery worker.')
