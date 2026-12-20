@@ -40,7 +40,7 @@ Track Day Coupe, Boxy Off-Roader, Grand Tourer, Ranger 4x4.
 Original unbranded designs, not replicas of named manufacturers.
 EOF
 
-# Build the actual STRADA game from its pinned MIT-licensed upstream source.
+# Build the Z.A landing page and prototype before adding STRADA under /strada.\nnpx vite build --base=./\n\n# Build the actual STRADA game from its pinned MIT-licensed upstream source.
 # Fetch only this exact revision so later upstream changes cannot silently alter ZA Racing.
 STRADA_COMMIT="49c6e860c5370dbeac152e8b1a59f57cb88c219a"
 STRADA_DIR="$(mktemp -d)"
