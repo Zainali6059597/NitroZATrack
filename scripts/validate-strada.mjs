@@ -23,10 +23,14 @@ check('Seven tyre geometry configurations',((ride.match(/\[\.\d+,\-?\d+\.\d+,\d+
 check('Seven brake thermal configurations',((thermals.match(/\{front:/g)||[]).length)>=7)
 const motorLoader=await read('src/motor.js')
 const rendererSource=renderer
-check('Seven player model mappings',motorLoader.includes('[0,1,2,0,4,1,5]'))
+check('Seven player selections use six distinct STRADA body assets',motorLoader.includes('[0,1,2,3,4,5,1]')&&motorLoader.includes("modelId+'-lite.car'"))
+const modelAssetStatus=await Promise.all([0,1,2,3,4,5].map(async id=>{
+  try{await stat(resolve(source,'public/models/'+id+'-lite.car'));return true}catch{return false}
+}))
+check('Six separate low-poly car model files exist',modelAssetStatus.every(Boolean))
 check('Seventh car reflector fallback',rendererSource.includes('this.trafficData[id%this.trafficData.length]'))
 check('STRADA gearbox, race and traffic systems retained',drive.includes('paddle(direction)')&&drive.includes('updateTraffic')&&drive.includes('scoreRace'))
-check('Brake-plus-throttle launch control is active',chassis.includes('s.launchControl=launch')&&chassis.includes('rev*.52'))
+check('Brake-plus-throttle launch control is active',chassis.includes('s.launchControl=launch')&&chassis.includes('rev*.52')&&chassis.includes('s.brake>.55')&&chassis.includes('s.throttle>.55'))
 check('ZA save namespace active',main.includes('za-racing-save-v1'))
 check('ZA Racing title active',index.includes('Z.A Racing — Passo Sera'))
 const output=await readFile(resolve(dist,'index.html'),'utf8')
