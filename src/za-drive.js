@@ -19,10 +19,11 @@ const mobileRender=matchMedia('(pointer:coarse)').matches
 const driveCanvas=$('drive-world')
 let rendererInitError=null
 let renderer
-try{renderer=new THREE.WebGLRenderer({canvas:driveCanvas,antialias:!mobileRender,powerPreference:'high-performance',failIfMajorPerformanceCaveat:false})}catch(error){rendererInitError=String(error?.message||error);driveCanvas.dataset.zaRendererError=rendererInitError;console.error('ZA renderer initialization failed:',error);const failure=document.createElement('div');failure.id='za-render-fatal';failure.style.cssText='position:fixed;z-index:99999;inset:16px auto auto 16px;max-width:calc(100vw - 32px);padding:14px 16px;background:#260d12;color:#ffe6e8;border:1px solid #e34b5a;border-radius:8px;font:12px/1.5 ui-monospace,monospace';failure.textContent='ZA RACING · WEBGL INITIALIZATION FAILED · '+rendererInitError;document.body.append(failure);throw error}
-renderer.setPixelRatio(Math.min(devicePixelRatio,mobileRender?1.25:1.75))
+try{renderer=new THREE.WebGLRenderer({canvas:driveCanvas,antialias:false,powerPreference:'low-power',failIfMajorPerformanceCaveat:false,stencil:false,depth:true,preserveDrawingBuffer:false})}catch(error){rendererInitError=String(error?.message||error);driveCanvas.dataset.zaRendererError=rendererInitError;console.error('ZA renderer initialization failed:',error);const failure=document.createElement('div');failure.id='za-render-fatal';failure.style.cssText='position:fixed;z-index:99999;inset:16px auto auto 16px;max-width:calc(100vw - 32px);padding:14px 16px;background:#260d12;color:#ffe6e8;border:1px solid #e34b5a;border-radius:8px;font:12px/1.5 ui-monospace,monospace';failure.textContent='ZA RACING · WEBGL INITIALIZATION FAILED · '+rendererInitError;document.body.append(failure);throw error}
+const renderPixelRatio=Math.min(devicePixelRatio,mobileRender?1:1.15,Math.sqrt(1600000/(innerWidth*innerHeight)))
+renderer.setPixelRatio(Math.max(.65,renderPixelRatio))
 renderer.setSize(innerWidth,innerHeight,false)
-const renderDiagnostics={rendererReady:true,contextLost:false,frameCount:0,lastRenderAt:0,lastRenderError:null,canvasWidth:0,canvasHeight:0,drawCalls:0,triangles:0,visibleMeshes:0,totalMeshes:0,roadVisible:false,showroomVisible:true,vehicleLoaded:false,vehicleVisible:false,vehicleBounds:null,cameraPosition:null,cameraDirection:null,fps:0}
+const renderDiagnostics={rendererReady:true,contextLost:false,contextLossCount:0,contextLostAt:null,contextRestoredAt:null,frameCount:0,lastRenderAt:0,lastRenderError:null,canvasWidth:0,canvasHeight:0,drawCalls:0,triangles:0,gpuGeometries:0,gpuTextures:0,visibleMeshes:0,totalMeshes:0,roadVisible:false,showroomVisible:true,vehicleLoaded:false,vehicleVisible:false,vehicleBounds:null,cameraPosition:null,cameraDirection:null,fps:0}
 let diagnosticFrameWindow=performance.now(),diagnosticFrameCount=0
 function inspectRenderState(now){
  const gl=renderer.getContext(),rect=driveCanvas.getBoundingClientRect();let totalMeshes=0,visibleMeshes=0
@@ -32,15 +33,16 @@ function inspectRenderState(now){
  if(carMesh){const bounds=new THREE.Box3().setFromObject(carMesh);const size=bounds.getSize(new THREE.Vector3()),center=bounds.getCenter(new THREE.Vector3());vehicleBounds={center:center.toArray().map(v=>+v.toFixed(2)),size:size.toArray().map(v=>+v.toFixed(2)),finite:[center.x,center.y,center.z,size.x,size.y,size.z].every(Number.isFinite)}}
  diagnosticFrameCount++;const elapsed=now-diagnosticFrameWindow
  if(elapsed>=1000){renderDiagnostics.fps=+(diagnosticFrameCount*1000/elapsed).toFixed(1);diagnosticFrameCount=0;diagnosticFrameWindow=now}
- Object.assign(renderDiagnostics,{rendererReady:!!renderer,contextLost:gl.isContextLost(),canvasWidth:driveCanvas.width,canvasHeight:driveCanvas.height,cssWidth:+rect.width.toFixed(1),cssHeight:+rect.height.toFixed(1),drawCalls:renderer.info.render.calls,triangles:renderer.info.render.triangles,visibleMeshes,totalMeshes,roadVisible:roadGroup.visible&&road.visible,showroomVisible:showroom.visible,vehicleLoaded:!!carMesh,vehicleVisible,vehicleBounds,cameraPosition:camera.position.toArray().map(v=>+v.toFixed(2)),cameraDirection:direction.toArray().map(v=>+v.toFixed(3)),frameCount:renderDiagnostics.frameCount,lastRenderAt:+now.toFixed(1)})
+ Object.assign(renderDiagnostics,{rendererReady:!!renderer,contextLost:gl.isContextLost(),canvasWidth:driveCanvas.width,canvasHeight:driveCanvas.height,cssWidth:+rect.width.toFixed(1),cssHeight:+rect.height.toFixed(1),drawCalls:renderer.info.render.calls,triangles:renderer.info.render.triangles,gpuGeometries:renderer.info.memory.geometries,gpuTextures:renderer.info.memory.textures,visibleMeshes,totalMeshes,roadVisible:roadGroup.visible&&road.visible,showroomVisible:showroom.visible,vehicleLoaded:!!carMesh,vehicleVisible,vehicleBounds,cameraPosition:camera.position.toArray().map(v=>+v.toFixed(2)),cameraDirection:direction.toArray().map(v=>+v.toFixed(3)),frameCount:renderDiagnostics.frameCount,lastRenderAt:+now.toFixed(1)})
  const status=renderDiagnostics.lastRenderError?'RENDER ERROR':renderDiagnostics.contextLost?'WEBGL CONTEXT LOST':renderDiagnostics.canvasWidth>0&&renderDiagnostics.canvasHeight>0&&renderDiagnostics.drawCalls>0&&renderDiagnostics.visibleMeshes>0?'RENDER PASS':'RENDER CHECK'
  const el=document.getElementById('za-render-diagnostics');if(el)el.textContent=status+' · '+renderDiagnostics.canvasWidth+'×'+renderDiagnostics.canvasHeight+' · '+renderDiagnostics.drawCalls+' calls / '+renderDiagnostics.triangles+' tris · '+renderDiagnostics.visibleMeshes+'/'+renderDiagnostics.totalMeshes+' meshes · '+(renderDiagnostics.vehicleVisible?'CAR VISIBLE':'CAR NOT VISIBLE')+' · '+(renderDiagnostics.roadVisible?'ROAD ON':'ROAD OFF')+' · '+renderDiagnostics.fps+' FPS'+(renderDiagnostics.lastRenderError?' · '+renderDiagnostics.lastRenderError:'')
  if(typeof window!=='undefined')window.__ZA_RENDER_DIAGNOSTICS__=JSON.parse(JSON.stringify(renderDiagnostics))
 }
-driveCanvas.addEventListener('webglcontextlost',event=>{event.preventDefault();renderDiagnostics.contextLost=true;renderDiagnostics.lastRenderError='WebGL context lost';console.error('ZA Racing WebGL context lost')})
-driveCanvas.addEventListener('webglcontextrestored',()=>{renderDiagnostics.contextLost=false;renderDiagnostics.lastRenderError=null;console.info('ZA Racing WebGL context restored')})
-renderer.shadowMap.enabled=!mobileRender
-renderer.shadowMap.type=THREE.PCFSoftShadowMap
+driveCanvas.addEventListener('webglcontextlost',event=>{event.preventDefault();renderDiagnostics.contextLost=true;renderDiagnostics.contextLossCount++;renderDiagnostics.contextLostAt=performance.now();renderDiagnostics.lastRenderError='WebGL context lost';console.error('ZA Racing WebGL context lost; render loop suspended until restoration')})
+driveCanvas.addEventListener('webglcontextrestored',()=>{renderDiagnostics.contextLost=false;renderDiagnostics.contextRestoredAt=performance.now();renderDiagnostics.lastRenderError=null;renderer.setPixelRatio(Math.max(.65,Math.min(devicePixelRatio,mobileRender?1:1.15,Math.sqrt(1600000/(innerWidth*innerHeight)))));renderer.setSize(innerWidth,innerHeight,false);last=performance.now();console.info('ZA Racing WebGL context restored; renderer resources will be rebuilt by Three.js')})
+renderer.shadowMap.enabled=false
+renderer.shadowMap.autoUpdate=false
+renderer.info.autoReset=true
 renderer.outputColorSpace=THREE.SRGBColorSpace
 renderer.toneMapping=THREE.ACESFilmicToneMapping
 renderer.toneMappingExposure=1.08
@@ -82,63 +84,41 @@ for(const side of [-1,1]){
   rail.castShadow=true;roadGroup.add(rail);rails.push(rail)
 }
 const dashGroup=new THREE.Group();scene.add(dashGroup)
-const dashes=[]
-for(let z=-20;z>-1780;z-=18){
-  const d=new THREE.Mesh(new THREE.BoxGeometry(.14,.035,7),lineMat)
-  d.position.set(roadCenterX(z),roadHeight(z)+.035,z)
-  d.rotation.y=Math.atan2(roadCenterX(z+1)-roadCenterX(z-1),2)
-  dashGroup.add(d);dashes.push(d)
-}
+const dashGeometry=new THREE.BoxGeometry(.14,.035,7),dashMesh=new THREE.InstancedMesh(dashGeometry,lineMat,98),dashDummy=new THREE.Object3D(),dashes=[]
+dashMesh.instanceMatrix.setUsage(THREE.DynamicDrawUsage);dashGroup.add(dashMesh)
+for(let z=-20;z>-1780;z-=18)dashes.push({z})
+function updateDashInstances(roadOffset=0){for(let i=0;i<dashes.length;i++){const z=dashes[i].z,localZ=z-roadOffset;dashDummy.position.set(roadCenterX(localZ),roadHeight(localZ)+.035,z);dashDummy.rotation.set(0,Math.atan2(roadCenterX(localZ+1)-roadCenterX(localZ-1),2),roadBank(localZ));dashDummy.updateMatrix();dashMesh.setMatrixAt(i,dashDummy.matrix)}dashMesh.instanceMatrix.needsUpdate=true}
+updateDashInstances(0)
 const snowMat=mat(0xcbd4d7,.95)
 const mountainMat=[mat(0x52636c,1),mat(0x65746d,1),mat(0x46575d,1)]
 const mountainGroup=new THREE.Group();scene.add(mountainGroup)
-for(let i=0;i<110;i++){
-  const side=i%2?1:-1, z=-35-(i*37)%1660, x=side*(34+(i*29)%110), h=18+(i*17)%76, r=18+(i*11)%43
-  const m=new THREE.Mesh(new THREE.ConeGeometry(r,h,6+(i%3)),mountainMat[i%3]);m.position.set(x,h/2-1,z);m.rotation.y=(i%7)*.3;m.castShadow=true;mountainGroup.add(m)
-  if(h>58){const cap=new THREE.Mesh(new THREE.ConeGeometry(r*.32,h*.18,6),snowMat);cap.position.set(x,h*.91-1,z);cap.rotation.y=m.rotation.y;mountainGroup.add(cap)}
-}
-// Low-poly alpine pines and roadside rock formations add depth without heavy assets.
+const mountainMeshes=[0,1,2].map(i=>new THREE.InstancedMesh(new THREE.ConeGeometry(1,1,6+i),mountainMat[i],110)),snowCaps=new THREE.InstancedMesh(new THREE.ConeGeometry(1,1,6),snowMat,60),mountainDummy=new THREE.Object3D(),snowDummy=new THREE.Object3D()
+mountainMeshes.forEach(mesh=>{mesh.instanceMatrix.setUsage(THREE.StaticDrawUsage);mountainGroup.add(mesh)});snowCaps.instanceMatrix.setUsage(THREE.StaticDrawUsage);mountainGroup.add(snowCaps)
+const mountainCounts=[0,0,0];let snowCount=0
+for(let i=0;i<110;i++){const side=i%2?1:-1,z=-35-(i*37)%1660,x=side*(34+(i*29)%110),h=18+(i*17)%76,r=18+(i*11)%43,variant=i%3;mountainDummy.position.set(x,h/2-1,z);mountainDummy.rotation.set(0,(i%7)*.3,0);mountainDummy.scale.set(r,h,r);mountainDummy.updateMatrix();mountainMeshes[variant].setMatrixAt(mountainCounts[variant]++,mountainDummy.matrix);if(h>58){snowDummy.position.set(x,h*.91-1,z);snowDummy.rotation.copy(mountainDummy.rotation);snowDummy.scale.set(r*.32,h*.18,r*.32);snowDummy.updateMatrix();snowCaps.setMatrixAt(snowCount++,snowDummy.matrix)}}
+mountainMeshes.forEach((mesh,i)=>{mesh.count=mountainCounts[i];mesh.instanceMatrix.needsUpdate=true});snowCaps.count=snowCount;snowCaps.instanceMatrix.needsUpdate=true
+// Low-poly alpine scenery is batched into a small set of instanced draw calls.
 const sceneryGroup=new THREE.Group();scene.add(sceneryGroup)
 const pineTrunk=mat(0x493b30,.98),pineDark=mat(0x203b35,1),pineLight=mat(0x345247,1),rockMat=mat(0x626b70,1)
-const cliffMat=mat(0x3d4b50,1)
-const trunkGeo=new THREE.CylinderGeometry(.16,.23,1.8,6)
-const pineGeoA=new THREE.ConeGeometry(1.55,3.4,6),pineGeoB=new THREE.ConeGeometry(1.18,2.8,6),pineGeoC=new THREE.ConeGeometry(.82,2.2,6)
-const rockGeo=new THREE.IcosahedronGeometry(1,0)
-for(let i=0;i<78;i++){
-  const side=i%2?1:-1,z=-42-(i*43)%1710
-  const offset=20+(i*19)%38,x=roadCenterX(z)+side*offset
-  const tree=new THREE.Group()
-  const trunk=new THREE.Mesh(trunkGeo,pineTrunk);trunk.position.y=.9;tree.add(trunk)
-  const a=new THREE.Mesh(pineGeoA,i%3===0?pineLight:pineDark);a.position.y=2.65;tree.add(a)
-  const b=new THREE.Mesh(pineGeoB,pineDark);b.position.y=4.05;tree.add(b)
-  const c=new THREE.Mesh(pineGeoC,pineLight);c.position.y=5.15;tree.add(c)
-  tree.position.set(x,roadHeight(z)-.1,z);tree.rotation.y=(i*1.7)%6.28
-  tree.scale.setScalar(.78+(i%5)*.12);tree.userData.side=side;tree.userData.offset=offset
-  sceneryGroup.add(tree)
-}
-for(let i=0;i<52;i++){
-  const side=i%2?1:-1,z=-65-(i*61)%1690,offset=13+(i*13)%16
-  const rock=new THREE.Mesh(rockGeo,rockMat)
-  rock.position.set(roadCenterX(z)+side*offset,roadHeight(z)+.1,z)
-  rock.scale.set(1.2+(i%4)*.5,.7+(i%3)*.35,1.5+(i%5)*.35)
-  rock.rotation.set(i*.31,i*.73,i*.19);rock.userData.side=side;rock.userData.offset=offset
-  sceneryGroup.add(rock)
-}
+const trunkGeo=new THREE.CylinderGeometry(.16,.23,1.8,6),pineGeoA=new THREE.ConeGeometry(1.55,3.4,6),pineGeoB=new THREE.ConeGeometry(1.18,2.8,6),pineGeoC=new THREE.ConeGeometry(.82,2.2,6),rockGeo=new THREE.IcosahedronGeometry(1,0)
+const treeTrunks=new THREE.InstancedMesh(trunkGeo,pineTrunk,78),treeCanopyA=new THREE.InstancedMesh(pineGeoA,pineDark,78),treeCanopyAAlt=new THREE.InstancedMesh(pineGeoA,pineLight,78),treeCanopyB=new THREE.InstancedMesh(pineGeoB,pineDark,78),treeCanopyC=new THREE.InstancedMesh(pineGeoC,pineLight,78),treeDummy=new THREE.Object3D()
+for(const mesh of [treeTrunks,treeCanopyA,treeCanopyAAlt,treeCanopyB,treeCanopyC]){mesh.instanceMatrix.setUsage(THREE.StaticDrawUsage);sceneryGroup.add(mesh)}
+for(let i=0;i<78;i++){const side=i%2?1:-1,z=-42-(i*43)%1710,offset=20+(i*19)%38,x=roadCenterX(z)+side*offset,scale=.78+(i%5)*.12,rotation=(i*1.7)%6.28;treeDummy.position.set(x,roadHeight(z)-.1+.9*scale,z);treeDummy.rotation.set(0,rotation,0);treeDummy.scale.setScalar(scale);treeDummy.updateMatrix();treeTrunks.setMatrixAt(i,treeDummy.matrix);const canopy=(mesh,y)=>{treeDummy.position.set(x,roadHeight(z)-.1+y*scale,z);treeDummy.rotation.set(0,rotation,0);treeDummy.scale.setScalar(scale);treeDummy.updateMatrix();mesh.setMatrixAt(i,treeDummy.matrix)};canopy(i%3===0?treeCanopyAAlt:treeCanopyA,2.65);canopy(treeCanopyB,4.05);canopy(treeCanopyC,5.15)}
+for(const mesh of [treeTrunks,treeCanopyA,treeCanopyAAlt,treeCanopyB,treeCanopyC])mesh.instanceMatrix.needsUpdate=true;treeCanopyA.count=52;treeCanopyAAlt.count=26
+const rocks=new THREE.InstancedMesh(rockGeo,rockMat,52),rockDummy=new THREE.Object3D();rocks.instanceMatrix.setUsage(THREE.StaticDrawUsage)
+for(let i=0;i<52;i++){const side=i%2?1:-1,z=-65-(i*61)%1690,offset=13+(i*13)%16;rockDummy.position.set(roadCenterX(z)+side*offset,roadHeight(z)+.1,z);rockDummy.scale.set(1.2+(i%4)*.5,.7+(i%3)*.35,1.5+(i%5)*.35);rockDummy.rotation.set(i*.31,i*.73,i*.19);rockDummy.updateMatrix();rocks.setMatrixAt(i,rockDummy.matrix)}rocks.instanceMatrix.needsUpdate=true;sceneryGroup.add(rocks)
 const terrainDetailGroup=new THREE.Group();scene.add(terrainDetailGroup)
 const detailGeo=new THREE.IcosahedronGeometry(1,0),detailMat=mat(0x77817e,1)
 const terrainDetails=new THREE.InstancedMesh(detailGeo,detailMat,260),detailDummy=new THREE.Object3D()
 for(let i=0;i<260;i++){const z=-18-(i*31)%1740,side=i%2?1:-1,off=25+(i*17)%100;detailDummy.position.set(roadCenterX(z)+side*off,roadHeight(z)-.15,z);detailDummy.scale.set(.7+(i%4)*.35,.25+(i%3)*.18,.9+(i%5)*.3);detailDummy.rotation.set(i*.31,i*.71,i*.17);detailDummy.updateMatrix();terrainDetails.setMatrixAt(i,detailDummy.matrix)}
 terrainDetails.instanceMatrix.needsUpdate=true;terrainDetails.receiveShadow=true;terrainDetailGroup.add(terrainDetails)
 const roadsideGroup=new THREE.Group();scene.add(roadsideGroup)
-const roadside=[]
-for(let i=0;i<100;i++){
-  const side=i%2?1:-1,z=-24-i*17,x=roadCenterX(z)+side*(9.2+(i%5)*.25)
-  const post=new THREE.Group()
-  const pole=new THREE.Mesh(new THREE.CylinderGeometry(.055,.08,1.2,6),barrierMat);pole.position.y=.6;pole.castShadow=true;post.add(pole)
-  const reflector=new THREE.Mesh(new THREE.BoxGeometry(.19,.2,.17),new THREE.MeshStandardMaterial({color:0xf4f0df,emissive:0x51482d,emissiveIntensity:.65,roughness:.28}));reflector.position.set(0,.91,0);post.add(reflector)
-  const cap=new THREE.Mesh(new THREE.BoxGeometry(.24,.13,.14),mat(0xe5e8eb));cap.position.y=1.15;post.add(cap)
-  post.position.set(x,roadHeight(z),z);post.userData.side=side;roadsideGroup.add(post);roadside.push(post)
-}
+const postPoleGeo=new THREE.CylinderGeometry(.055,.08,1.2,6),postReflectorGeo=new THREE.BoxGeometry(.19,.2,.17),postCapGeo=new THREE.BoxGeometry(.24,.13,.14),reflectorMat=new THREE.MeshStandardMaterial({color:0xf4f0df,emissive:0x51482d,emissiveIntensity:.65,roughness:.28}),postCapMat=mat(0xe5e8eb)
+const postPoles=new THREE.InstancedMesh(postPoleGeo,barrierMat,100),postReflectors=new THREE.InstancedMesh(postReflectorGeo,reflectorMat,100),postCaps=new THREE.InstancedMesh(postCapGeo,postCapMat,100),roadsideDummy=new THREE.Object3D(),roadside=[]
+for(const mesh of [postPoles,postReflectors,postCaps]){mesh.instanceMatrix.setUsage(THREE.DynamicDrawUsage);roadsideGroup.add(mesh)}
+for(let i=0;i<100;i++){const side=i%2?1:-1,z=-24-i*17;roadside.push({index:i,side,z})}
+function updateRoadsideInstances(roadOffset=0){for(const p of roadside){const localZ=p.z-roadOffset,x=roadCenterX(localZ)+p.side*9.5,y=roadHeight(localZ);roadsideDummy.position.set(x,y+.6,p.z);roadsideDummy.rotation.set(0,0,0);roadsideDummy.scale.set(1,1,1);roadsideDummy.updateMatrix();postPoles.setMatrixAt(p.index,roadsideDummy.matrix);roadsideDummy.position.y=y+.91;roadsideDummy.updateMatrix();postReflectors.setMatrixAt(p.index,roadsideDummy.matrix);roadsideDummy.position.y=y+1.15;roadsideDummy.updateMatrix();postCaps.setMatrixAt(p.index,roadsideDummy.matrix)}for(const mesh of [postPoles,postReflectors,postCaps])mesh.instanceMatrix.needsUpdate=true}
+updateRoadsideInstances(0)
 const modelLoader=new GLTFLoader()
 const modelCache=new Map()
 const wheelAuditRegistry=new Map()
@@ -149,6 +129,7 @@ const auditOutput=document.getElementById('za-audit-output'),auditRun=document.g
 let wheelAuditRunId=0,auditRunning=false,testThrottleUntil=0
 const throttleTest={active:false,samples:0,startSpeed:0,peakSpeed:0,startDistance:0,startSampleCount:0,minTravel:0,maxTravel:0,stateChanges:0,lastStates:''}
 const throttleButton=document.getElementById('za-throttle-test'),throttleOutput=document.getElementById('za-throttle-result')
+function disposeVehicleModel(model){if(!model)return;const materials=new Set();model.traverse(node=>{if(!node.isMesh||!node.material)return;for(const material of (Array.isArray(node.material)?node.material:[node.material]))materials.add(material)});materials.forEach(material=>material.dispose())}
 function wheelAuditSnapshot(){const models=CARS.map(spec=>{const record=wheelAuditRegistry.get(spec.name);return record?{name:spec.name,...record}:{name:spec.name,asset:spec.asset,status:'not-run',valid:false,error:null,found:[],missing:['FL','FR','RL','RR'],wheels:[]}});const completedAssets=models.filter(m=>m.status==='success'||m.status==='failed').length,successfulAssets=models.filter(m=>m.status==='success').length,failedAssets=models.filter(m=>m.status==='failed').length;return {schema:'za-racing-wheel-audit/v2',generatedAt:new Date().toISOString(),runId:wheelAuditRunId,expectedAssets:CARS.length,completedAssets,successfulAssets,failedAssets,complete:completedAssets===CARS.length,models}}
 function renderWheelAudit(){const snapshot=wheelAuditSnapshot();auditExport.disabled=auditRunning||!snapshot.complete;auditOutput.textContent=snapshot.models.map(r=>{const status=r.status||'not-run',layout=r.measuredWheelLayout,alignmentText=layout?' · ALIGN '+(layout.alignmentValid?'PASS':'CHECK')+' · track Δ '+layout.trackWidthSpread+' · wheelbase Δ '+layout.wheelbaseSpread+' · axle offset '+layout.axleCenterOffset+' · pivot Δ max '+layout.maxAlignmentCorrection:'';return r.name+' · '+status.toUpperCase()+(r.valid?' · RIG PASS':' · RIG CHECK')+alignmentText+(r.error?' · '+r.error:'')+(r.found?.length?' · '+r.found.join(','):'')+' · missing: '+((r.missing||[]).join(',')||'none')+(r.wheels?.length?'\\n'+r.wheels.map(w=>w.corner+' '+w.node+' axis '+w.axis+' ['+w.spinAxis.join(',')+'] r='+w.radius+' pos='+w.x+','+w.y+','+w.z+' '+w.method).join('\\n'):'')}).join('\\n\\n')}
 function exportWheelAudit(){const snapshot=wheelAuditSnapshot();if(auditRunning||!snapshot.complete){auditOutput.textContent='Audit incomplete: '+snapshot.completedAssets+'/'+snapshot.expectedAssets+' attempted.';return}const blob=new Blob([JSON.stringify(snapshot,null,2)],{type:'application/json'}),url=URL.createObjectURL(blob),link=document.createElement('a');link.href=url;link.download='za-racing-wheel-audit-'+new Date().toISOString().replace(/[:.]/g,'-')+'.json';document.body.append(link);link.click();link.remove();setTimeout(()=>URL.revokeObjectURL(url),1000)}
@@ -170,7 +151,7 @@ async function runThrottleTest(){
 }
 throttleButton.addEventListener('click',()=>{runThrottleTest().catch(error=>{throttleTest.active=false;testThrottleUntil=0;throttleOutput.textContent='THROTTLE TEST · ERROR · '+String(error?.message||error)})})
 if(typeof window!=='undefined'){window.__ZA_WHEEL_AUDIT__=wheelAuditRegistry;window.__ZA_EXPORT_WHEEL_AUDIT__=exportWheelAudit;window.__ZA_GET_WHEEL_CONTACT__=()=>JSON.parse(JSON.stringify(wheelContactTelemetry));window.__ZA_RENDER_DIAGNOSTICS__=renderDiagnostics}
-auditRun.addEventListener('click',async()=>{if(auditRunning)return;auditRunning=true;const runId=++wheelAuditRunId;auditRun.disabled=true;auditRun.textContent='AUDITING 0/7';wheelAuditRegistry.clear();renderWheelAudit();let completed=0;try{for(const spec of CARS){if(runId!==wheelAuditRunId)break;const startedAt=Date.now();wheelAuditRegistry.set(spec.name,{asset:spec.asset,runId, status:'loading',valid:false,error:null,attemptedAt:new Date(startedAt).toISOString(),found:[],missing:['FL','FR','RL','RR'],wheels:[]});renderWheelAudit();try{await loadVehicle(spec);const report=wheelAuditRegistry.get(spec.name);wheelAuditRegistry.set(spec.name,{...report,runId,status:'success',error:null,finishedAt:new Date().toISOString(),durationMs:Date.now()-startedAt})}catch(error){const message=String(error?.message||error||'Unknown asset load failure');console.error('Wheel audit asset failed:',spec.name,spec.asset,error);wheelAuditRegistry.set(spec.name,{asset:spec.asset,runId,status:'failed',valid:false,error:message,attemptedAt:new Date(startedAt).toISOString(),finishedAt:new Date().toISOString(),durationMs:Date.now()-startedAt,found:[],missing:['FL','FR','RL','RR'],wheels:[]})}completed++;auditRun.textContent='AUDITING '+completed+'/'+CARS.length;renderWheelAudit()}const snapshot=wheelAuditSnapshot();auditRun.textContent=snapshot.failedAssets?'AUDIT DONE · '+snapshot.failedAssets+' FAILED':'AUDIT COMPLETE'}finally{auditRunning=false;auditRun.disabled=false}})
+auditRun.addEventListener('click',async()=>{if(auditRunning)return;auditRunning=true;const runId=++wheelAuditRunId;auditRun.disabled=true;auditRun.textContent='AUDITING 0/7';wheelAuditRegistry.clear();renderWheelAudit();let completed=0;try{for(const spec of CARS){if(runId!==wheelAuditRunId)break;const startedAt=Date.now();wheelAuditRegistry.set(spec.name,{asset:spec.asset,runId, status:'loading',valid:false,error:null,attemptedAt:new Date(startedAt).toISOString(),found:[],missing:['FL','FR','RL','RR'],wheels:[]});renderWheelAudit();try{const auditedModel=await loadVehicle(spec);const report=wheelAuditRegistry.get(spec.name);disposeVehicleModel(auditedModel);wheelAuditRegistry.set(spec.name,{...report,runId,status:'success',error:null,finishedAt:new Date().toISOString(),durationMs:Date.now()-startedAt})}catch(error){const message=String(error?.message||error||'Unknown asset load failure');console.error('Wheel audit asset failed:',spec.name,spec.asset,error);wheelAuditRegistry.set(spec.name,{asset:spec.asset,runId,status:'failed',valid:false,error:message,attemptedAt:new Date(startedAt).toISOString(),finishedAt:new Date().toISOString(),durationMs:Date.now()-startedAt,found:[],missing:['FL','FR','RL','RR'],wheels:[]})}completed++;auditRun.textContent='AUDITING '+completed+'/'+CARS.length;renderWheelAudit()}const snapshot=wheelAuditSnapshot();auditRun.textContent=snapshot.failedAssets?'AUDIT DONE · '+snapshot.failedAssets+' FAILED':'AUDIT COMPLETE'}finally{auditRunning=false;auditRun.disabled=false}})
 async function loadVehicle(spec){
   if(!modelCache.has(spec.asset)){const pending=modelLoader.loadAsync(spec.asset);modelCache.set(spec.asset,pending);pending.catch(()=>{if(modelCache.get(spec.asset)===pending)modelCache.delete(spec.asset)})}
   const gltf=await modelCache.get(spec.asset)
@@ -362,7 +343,7 @@ const keys=new Set(),touch={left:false,right:false,gas:false,brake:false,boost:f
 let selectionToken=0
 async function selectCar(index){
   selected=index;const token=++selectionToken,spec=CARS[index]
-  if(carMesh){carAnchor.remove(carMesh);carMesh=null}
+  if(carMesh){carAnchor.remove(carMesh);disposeVehicleModel(carMesh);carMesh=null}
   $('hud-model').textContent=spec.name
   document.querySelectorAll('.car-card').forEach((c,i)=>c.classList.toggle('selected',i===index))
   $('start-drive').disabled=true;$('start-drive').textContent='LOADING 3D MODEL…'
@@ -557,8 +538,8 @@ function update(dt){
  if(throttleTest.active){throttleTest.samples++;throttleTest.peakSpeed=Math.max(throttleTest.peakSpeed,speed);const ratios=contactFrame.map(w=>w.travelRatio);throttleTest.minTravel=Math.min(throttleTest.minTravel,...ratios);throttleTest.maxTravel=Math.max(throttleTest.maxTravel,...ratios);const states=contactFrame.map(w=>w.state).join('|');if(throttleTest.lastStates&&states!==throttleTest.lastStates)throttleTest.stateChanges++;throttleTest.lastStates=states}
  contactTelemetryOutput.textContent='CONTACT · '+wheelContactTelemetry.summary.grounded+'/4 GROUNDED · '+wheelContactTelemetry.summary.airborne+' AIRBORNE · '+wheelContactTelemetry.summary.compressed+' COMPRESSED · '+wheelContactTelemetry.summary.rebounding+' REBOUND · '+CARS[selected].name+' · '+(driving?'ACTIVE':'IDLE')+' · '+Math.round(speed)+' KM/H · samples '+wheelContactTelemetry.sampleCount+'\\n'+contactFrame.map(w=>w.corner+' '+w.state+' · residual '+w.contactResidual+' · travel '+w.travelRatio+' · load '+w.load).join('  |  ')
  const travelStep=speed*dt/3.6;distance+=Math.abs(travelStep);trackTravel+=travelStep
- dashes.forEach(d=>{d.position.z+=travelStep;if(d.position.z>12)d.position.z-=1800;if(d.position.z< -1800)d.position.z+=1800;const localZ=d.position.z-roadOffset;d.position.x=roadCenterX(localZ);d.position.y=roadHeight(localZ)+.035;d.rotation.y=Math.atan2(roadCenterX(localZ+1)-roadCenterX(localZ-1),2);d.rotation.z=roadBank(localZ)})
- roadside.forEach(p=>{p.position.z+=travelStep;if(p.position.z>20)p.position.z-=1800;if(p.position.z< -1800)p.position.z+=1800;const localZ=p.position.z-roadOffset;p.position.x=roadCenterX(localZ)+p.userData.side*9.5;p.position.y=roadHeight(localZ)})
+ dashes.forEach(d=>{d.z+=travelStep;if(d.z>12)d.z-=1800;if(d.z< -1800)d.z+=1800});updateDashInstances(roadOffset)
+ roadside.forEach(p=>{p.z+=travelStep;if(p.z>20)p.z-=1800;if(p.z< -1800)p.z+=1800});updateRoadsideInstances(roadOffset)
  $('speed').textContent=String(Math.round(speed)).padStart(3,'0')
  $('distance').textContent=(distance/1000).toFixed(2)+' KM'
  $('gear').textContent=speed<-.5?'R':speed<1?'N':speed<45?'1':speed<85?'2':speed<135?'3':speed<190?'4':speed<245?'5':'6'
@@ -584,8 +565,8 @@ function cameraUpdate(dt){
 }
 camera.position.set(6.8,3.1,7.4);camera.lookAt(carAnchor.position.x,.85,0)
 let last=performance.now()
-function frame(now){requestAnimationFrame(frame);const dt=Math.min((now-last)/1000,.04);last=now;try{update(dt);cameraUpdate(dt);renderer.render(scene,camera);renderDiagnostics.frameCount++;renderDiagnostics.lastRenderError=null;if(renderDiagnostics.frameCount%15===0)inspectRenderState(now)}catch(error){renderDiagnostics.lastRenderError=String(error?.message||error);console.error('ZA Racing render loop error:',error);inspectRenderState(now)}}
+function frame(now){requestAnimationFrame(frame);if(document.hidden||renderDiagnostics.contextLost||renderer.getContext().isContextLost())return;const dt=Math.min((now-last)/1000,.04);last=now;try{update(dt);cameraUpdate(dt);renderer.render(scene,camera);renderDiagnostics.frameCount++;renderDiagnostics.lastRenderError=null;if(renderDiagnostics.frameCount%15===0)inspectRenderState(now)}catch(error){renderDiagnostics.lastRenderError=String(error?.message||error);console.error('ZA Racing render loop error:',error);inspectRenderState(now)}}
 requestAnimationFrame(frame)
-addEventListener('resize',()=>{camera.aspect=innerWidth/innerHeight;camera.updateProjectionMatrix();renderer.setSize(innerWidth,innerHeight,false);renderer.setPixelRatio(Math.min(devicePixelRatio,mobileRender?1.15:1.5));inspectRenderState(performance.now())})
+addEventListener('resize',()=>{camera.aspect=innerWidth/innerHeight;camera.updateProjectionMatrix();renderer.setPixelRatio(Math.max(.65,Math.min(devicePixelRatio,mobileRender?1:1.15,Math.sqrt(1600000/(innerWidth*innerHeight)))));renderer.setSize(innerWidth,innerHeight,false);inspectRenderState(performance.now())})
 document.addEventListener('visibilitychange',()=>{last=performance.now();if(document.hidden&&audioContext)audioContext.suspend().catch(()=>{})})
 $('garage-screen').classList.remove('hidden')
