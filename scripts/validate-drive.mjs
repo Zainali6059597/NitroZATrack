@@ -193,7 +193,7 @@ const required = [
   ['lost renderer context explicitly force-released', 'previousRenderer.forceContextLoss()'],
   ['renderer recreation waits one animation frame after release', 'requestAnimationFrame(()=>'],
   ['renderer recovery stage distinguishes native restore and recreation', "' · RECOVERY '+renderDiagnostics.recoveryStage"],
-  ['automatic rebuild attempts increment before recreation', 'renderDiagnostics.rebuildAttempts++;rebuildRenderer(canvas)']
+  ['automatic rebuild attempts increment before recreation', 'renderDiagnostics.rebuildAttempts++;rebuildRenderer(canvas)'],
   ['vehicle materials are cloned once per source material', 'materialCloneCache=new Map()'],
   ['shared cloned materials preserve paint editing', 'materialCloneCache.get(m.uuid)'],
   ['static vehicle geometry merge utility', "import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js'"],
