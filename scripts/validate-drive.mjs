@@ -6,6 +6,7 @@ const source = fs.readFileSync(path, 'utf8')
 const required = [
   ['Strada fidelity module imported by ZA renderer', "from './strada-fidelity.js'"],
   ['Strada GPU pixel-budget scaling used by ZA renderer', 'stradaScreenScale(innerWidth,innerHeight,devicePixelRatio,mobileRender?.82:1,520000)'],
+  ['renderer reconfiguration preserves Strada pixel-budget scaling', 'target.setPixelRatio(Math.max(.65,stradaScreenScale(innerWidth,innerHeight,devicePixelRatio,mobileRender?.82:1,520000)))'],
   ['four-corner wheel aliases', "key:'FL'"],
   ['front-right wheel alias', "key:'FR'"],
   ['rear-left wheel alias', "key:'RL'"],
