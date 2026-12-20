@@ -1,4 +1,4 @@
-import {readFile,stat} from 'node:fs/promises'
+import {readFile,stat,readdir} from 'node:fs/promises'
 import {resolve} from 'node:path'
 
 const source=resolve(process.argv[2]||'.')
@@ -23,20 +23,23 @@ check('Seven tyre geometry configurations',((ride.match(/\[\.\d+,\-?\d+\.\d+,\d+
 check('Seven brake thermal configurations',((thermals.match(/\{front:/g)||[]).length)>=7)
 const motorLoader=await read('src/motor.js')
 const rendererSource=renderer
-check('Seven player selections use six distinct STRADA body assets',motorLoader.includes('[0,1,2,3,4,5,1]')&&motorLoader.includes("modelId+'-lite.car'"))
+check('Seven player selections use six STRADA assets plus a separate seventh body',motorLoader.includes('[0,1,2,3,4,5,5]')&&motorLoader.includes('id===6?boxyUtilityBody():sourceBody')&&motorLoader.includes('function boxyUtilityBody()'))
 const modelAssetStatus=await Promise.all([0,1,2,3,4,5].map(async id=>{
   try{await stat(resolve(source,'public/models/'+id+'-lite.car'));return true}catch{return false}
 }))
-check('Six separate low-poly car model files exist',modelAssetStatus.every(Boolean))
+check('Six separate STRADA low-poly car model files exist',modelAssetStatus.every(Boolean))
+check('Seventh utility body has independent generated geometry',motorLoader.includes('function boxyUtilityBody()')&&motorLoader.includes('new T.BoxGeometry'))
 check('Seventh car reflector fallback',rendererSource.includes('this.trafficData[id%this.trafficData.length]'))
 check('STRADA gearbox, race and traffic systems retained',drive.includes('paddle(direction)')&&drive.includes('updateTraffic')&&drive.includes('scoreRace'))
-check('Brake-plus-throttle launch control is active',chassis.includes('s.launchControl=launch')&&chassis.includes('rev*.52')&&chassis.includes('s.brake>.55')&&chassis.includes('s.throttle>.55'))
+check('Brake-plus-throttle launch control holds RPM and releases drive torque',chassis.includes('s.launchControl=launch')&&chassis.includes('rev*.55')&&chassis.includes('const throttle=launch?0:')&&chassis.includes('s.brake>.55')&&chassis.includes('s.throttle>.55'))
 check('ZA save namespace active',main.includes('za-racing-save-v1'))
 check('ZA Racing title active',index.includes('Z.A Racing — Passo Sera'))
 const output=await readFile(resolve(dist,'index.html'),'utf8')
 check('Production HTML emitted',output.includes('Z.A Racing — Passo Sera'))
 const entries=await stat(dist)
 check('Production output directory exists',entries.isDirectory())
+const assetFiles=await readdir(resolve(dist,'assets'))
+check('Three.js extracted to a dedicated engine chunk',assetFiles.some(name=>/^three-engine-.*\\.js$/.test(name)))
 for(const c of checks)console.log((c.ok?'PASS ':'FAIL ')+c.name)
 const failed=checks.filter(c=>!c.ok)
 console.log('STRADA migration validation: '+(checks.length-failed.length)+'/'+checks.length+' passed.')
