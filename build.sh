@@ -22,7 +22,7 @@ html = html.replace('<canvas id="world" aria-label="Strada driving game"></canva
 html, n = re.subn(r'<div class="brand">.*?</div>', '<div class="brand" role="img" aria-label="Z.A Racing"><span class="za-mark">Z.A</span><span class="za-word">RACING</span></div>', html, count=1, flags=re.S)
 if n != 1:
     raise SystemExit("Could not apply Z.A Racing boot identity")
-html = html.replace('<p class="routeName">Passo Sera</p>', '<p class="routeName">PRIVATE MOUNTAIN DRIVE · BUILD 32</p>')
+html = html.replace('<p class="routeName">Passo Sera</p>', '<p class="routeName">PRIVATE MOUNTAIN DRIVE · BUILD 33</p>')
 overlay = r"""
 <div id="za-shell" aria-label="Z.A Racing main menu">
   <header class="za-top"><div class="za-logo"><b>Z.A</b><span>RACING</span></div><div class="za-private">PRIVATE DRIVE <i></i></div></header>
@@ -32,7 +32,7 @@ overlay = r"""
     </section>
     <aside class="za-car-preview"><div class="za-car-glow"></div><div class="za-car-shape"><div class="za-car-roof"></div><div class="za-car-body"></div><div class="za-wheel left"></div><div class="za-wheel right"></div></div><div class="za-car-caption"><span>01 / CURRENT DRIVE CAR</span><strong>PORSCHE 911</strong><small>GT3 RS · 992 GENERATION</small></div></aside>
   </main>
-  <footer class="za-footer"><span>ZA RACING / BUILD 32</span><span>BLACKTOP. MOUNTAINS. PURE DRIVING.</span><span>© Z.A</span></footer>
+  <footer class="za-footer"><span>ZA RACING / BUILD 33</span><span>BLACKTOP. MOUNTAINS. PURE DRIVING.</span><span>© Z.A</span></footer>
   <section id="za-garage-panel" class="za-panel" hidden><button class="za-close" data-close>×</button><p class="za-kicker">YOUR COLLECTION</p><h2>THE GARAGE</h2><div class="za-car-grid">
     <button class="za-car-option selected" data-car="PORSCHE 911 GT3 RS"><span class="za-car-art porsche"></span><b>PORSCHE 911</b><small>GT3 RS · 992 · AVAILABLE</small></button>
     <button class="za-car-option locked" disabled><span class="za-car-art lambo"></span><b>LAMBORGHINI</b><small>HURACÁN STO · COMING SOON</small></button>
