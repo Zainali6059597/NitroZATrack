@@ -78,6 +78,7 @@ const viteConfig=await readFile(resolve(process.cwd(),'scripts/strada.vite.confi
 const rendererLayerChunks=bundleStats.filter(x=>x.name.startsWith('strada-renderer-layer-'))
 check('Main entry is smaller than the previous 417.97 KB baseline',!!entryBundle&&entryBundle.size<417.97*1024)
 check('Complete renderer source graph and SCC condensation drive chunk planning',viteConfig.includes('stronglyConnectedComponents')&&viteConfig.includes('componentEdges')&&viteConfig.includes('layerByFile'))
+check('Manual chunk assignment is explicit and dependency ordered',viteConfig.includes('onlyExplicitManualChunks:true')&&viteConfig.includes('getModuleInfo')&&viteConfig.includes('getModuleIds'))
 check('Circular chunk warnings fail the build',viteConfig.includes("warning.code==='CIRCULAR_CHUNK'")&&viteConfig.includes("throw new Error('Renderer chunk regression:"))
 check('Renderer-only dependency layers are emitted as separate lazy chunks',rendererLayerChunks.length>0)
 check('Lazy renderer is below the 500 KB target',!!rendererBundle&&rendererBundle.size<500*1024)
