@@ -7,7 +7,8 @@ export default defineConfig({
     rollupOptions: {
       input: {
         main: resolve(process.cwd(), 'index.html'),
-        drive: resolve(process.cwd(), 'za-drive.html'),\n        webglDiagnostics: resolve(process.cwd(), 'webgl-diagnostics.html')
+        drive: resolve(process.cwd(), 'za-drive.html'),
+        webglDiagnostics: resolve(process.cwd(), 'webgl-diagnostics.html')
       }
     }
   }
