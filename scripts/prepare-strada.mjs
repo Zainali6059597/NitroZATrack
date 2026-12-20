@@ -48,7 +48,7 @@ await edit('src/chassis.js',s=>{
     '  {wb:2.95,radius:.390,front:.49,height:.68,inertia:2.10,drive:.50,nose:2.34,tail:2.48,redline:5700,gears:[42,68,98,132,169,205,230],corner:8.8,aero:.00005,delivery:.16,spring:.80,brakes:.68,lock:.55,boost:1.20},',
     '  {wb:2.70,radius:.364,front:.438,height:.45,inertia:1.72,drive:.20,nose:2.30,tail:2.36,redline:7200,gears:[75,118,163,209,255,298,335],corner:11.4,aero:.00016,delivery:.08,spring:1.08,brakes:.62,lock:.46,boost:1.04},',
     '  {wb:2.95,radius:.390,front:.51,height:.68,inertia:2.15,drive:.50,nose:2.34,tail:2.48,redline:5700,gears:[42,68,98,132,169,205,230],corner:8.7,aero:.00005,delivery:.16,spring:.80,brakes:.68,lock:.55,boost:1.20}'
-  ].join('\\n')
+  ].join('\n')
   return appendToArray(s,'export const setup=[',addition)
 },'seven chassis profiles')
 await edit('src/chassis.js',s=>once(s,/\[\.151,\.092,\.243\]\[s\.carId\]/,'[.151,.092,.243][s.carId%3]','shift timing index'),'shift timing index')
@@ -64,7 +64,7 @@ await edit('src/ride.js',s=>{
   const addition=[
     '',
     '  [.842,-1.202,1.338], [.823,-1.177,1.313], [.885,-1.317,1.453], [.823,-1.177,1.313]'
-  ].join('\\n')
+  ].join('\n')
   return appendToArray(s,'const patches=[',addition)
 },'seven suspension and tyre geometry profiles')
 await edit('src/thermals.js',s=>{
@@ -74,7 +74,7 @@ await edit('src/thermals.js',s=>{
     '  {front:3220,rear:2900,skin:.132,link:172,duct:.81,area:.061,soft:395,hot:623,loss:.533},',
     '  {front:5090,rear:4550,skin:.167,link:316,duct:1.26,area:.091,soft:527,hot:799,loss:.43},',
     '  {front:3220,rear:2900,skin:.132,link:172,duct:.81,area:.061,soft:395,hot:623,loss:.533}'
-  ].join('\\n')
+  ].join('\n')
   return appendToArray(s,'export const brakeSets=[',addition)
 },'seven brake thermal profiles')
 await edit('src/livery.js',s=>once(s,/export const raceNumbers=\[[^\]]+\]/,"export const raceNumbers=['24','68','82','11','04','63','G63']",'seven livery numbers'),'seven livery numbers')
