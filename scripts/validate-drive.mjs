@@ -110,7 +110,20 @@ const required = [
   ['visible active vehicle telemetry state', "(driving?'ACTIVE':'IDLE')"],
   ['measured wheel position calibration applies per-corner correction', 'const calibratedTrackWidth=(frontTrackWidth+rearTrackWidth)*.5'],
   ['wheel alignment correction is measured and reported', 'w.alignmentCorrection=+correction.toFixed(4)'],
-  ['wheel alignment correction maximum is reported', 'maxAlignmentCorrection=+maxAlignmentCorrection.toFixed(4)']
+  ['wheel alignment correction maximum is reported', 'maxAlignmentCorrection=+maxAlignmentCorrection.toFixed(4)'],
+  ['renderer initialization diagnostics', 'rendererInitError=null'],
+  ['canvas and WebGL context diagnostics', 'driveCanvas.addEventListener(\'webglcontextlost\''),
+  ['live renderer frame and draw-call telemetry', 'renderer.info.render.calls'],
+  ['visible mesh and scene diagnostics', 'visibleMeshes,totalMeshes'],
+  ['camera direction and vehicle bounds diagnostics', 'cameraDirection:direction.toArray()'],
+  ['render loop catches and reports runtime errors', "console.error('ZA Racing render loop error:',error)"],
+  ['first-frame camera placement is explicit', 'camera.position.set(6.8,3.1,7.4)'],
+  ['sustained throttle test input override', 'performance.now()<testThrottleUntil'],
+  ['sustained throttle test captures speed and distance', 'peakSpeed:+throttleTest.peakSpeed.toFixed(2)'],
+  ['sustained throttle test captures suspension state changes', 'suspensionStateChanges:throttleTest.stateChanges'],
+  ['sustained throttle test publishes runtime report', 'window.__ZA_THROTTLE_TEST__=result'],
+  ['touch controls capture held pointer input', 'b.setPointerCapture(e.pointerId)'],
+  ['stuck input clears on window blur', "addEventListener('blur',()=>{keys.clear()"]
 ]
 const missing = required.filter(([, token]) => !source.includes(token)).map(([label]) => label)
 const assets = [...source.matchAll(/asset:'\.\/assets\/cars\/([^']+\.glb)'/g)].map(match => match[1])
