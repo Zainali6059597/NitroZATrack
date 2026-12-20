@@ -28,19 +28,20 @@ try{renderer=new THREE.WebGLRenderer({canvas:driveCanvas,antialias:false,powerPr
 const renderPixelRatio=stradaScreenScale(innerWidth,innerHeight,devicePixelRatio,mobileRender?.82:1,520000)
 renderer.setPixelRatio(Math.max(.65,renderPixelRatio))
 renderer.setSize(innerWidth,innerHeight,false)
+const modelPreviewDiagnostics={state:'idle',requestedAsset:null,loadedAsset:null,loadStartedAt:null,loadFinishedAt:null,loadDurationMs:null,lastError:null,meshCount:0,visibleMeshCount:0,materialCount:0,triangleEstimate:0,worldBounds:null,inCameraFrustum:false,selectionIndex:null,selectionName:null}
 const renderDiagnostics={rendererReady:true,contextLost:false,contextLossCount:0,contextLostAt:null,contextRestoredAt:null,contextLossStatusMessage:null,contextRestorationCount:0,recoveryStage:'IDLE',shaderCompileError:null,contextAttributes:renderer.getContext().getContextAttributes(),gpuRenderer:(()=>{const gl=renderer.getContext(),ext=gl.getExtension('WEBGL_debug_renderer_info');return ext?gl.getParameter(ext.UNMASKED_RENDERER_WEBGL):gl.getParameter(gl.RENDERER)})(),rendererGeneration:1,rebuildAttempts:0,rebuildSucceeded:0,frameCount:0,lastRenderAt:0,lastRenderError:null,canvasWidth:0,canvasHeight:0,drawCalls:0,triangles:0,gpuGeometries:0,gpuTextures:0,visibleMeshes:0,totalMeshes:0,roadVisible:false,showroomVisible:true,vehicleLoaded:false,vehicleVisible:false,vehicleBounds:null,cameraPosition:null,cameraDirection:null,fps:0}
 let diagnosticFrameWindow=performance.now(),diagnosticFrameCount=0
 function inspectRenderState(now){
  const gl=renderer.getContext(),rect=driveCanvas.getBoundingClientRect();let totalMeshes=0,visibleMeshes=0
  scene.traverse(node=>{if(node.isMesh){totalMeshes++;let visible=node.visible,parent=node.parent;while(visible&&parent){visible=parent.visible;parent=parent.parent}if(visible)visibleMeshes++}})
- const direction=new THREE.Vector3();camera.getWorldDirection(direction)
- let vehicleBounds=null,vehicleVisible=!!carMesh&&carMesh.visible
- if(carMesh){const bounds=new THREE.Box3().setFromObject(carMesh);const size=bounds.getSize(new THREE.Vector3()),center=bounds.getCenter(new THREE.Vector3());vehicleBounds={center:center.toArray().map(v=>+v.toFixed(2)),size:size.toArray().map(v=>+v.toFixed(2)),finite:[center.x,center.y,center.z,size.x,size.y,size.z].every(Number.isFinite)}}
+ const direction=new THREE.Vector3();camera.getWorldDirection(direction);camera.updateMatrixWorld(true)
+ let vehicleBounds=null,vehicleVisible=!!carMesh&&carMesh.visible,carMeshCount=0,carVisibleMeshCount=0
+ if(carMesh){const bounds=new THREE.Box3().setFromObject(carMesh);const size=bounds.getSize(new THREE.Vector3()),center=bounds.getCenter(new THREE.Vector3());const frustum=new THREE.Frustum();frustum.setFromProjectionMatrix(new THREE.Matrix4().multiplyMatrices(camera.projectionMatrix,camera.matrixWorldInverse));const finite=[center.x,center.y,center.z,size.x,size.y,size.z].every(Number.isFinite);const inCameraFrustum=finite&&frustum.intersectsBox(bounds);carMesh.traverse(node=>{if(node.isMesh){carMeshCount++;let visible=node.visible,parent=node.parent;while(visible&&parent){visible=parent.visible;parent=parent.parent}if(visible)carVisibleMeshCount++}});vehicleBounds={center:center.toArray().map(v=>+v.toFixed(2)),size:size.toArray().map(v=>+v.toFixed(2)),finite,inCameraFrustum};Object.assign(modelPreviewDiagnostics,{meshCount:carMeshCount,visibleMeshCount:carVisibleMeshCount,worldBounds:vehicleBounds,inCameraFrustum});if(typeof window!=='undefined')window.__ZA_MODEL_PREVIEW_DIAGNOSTICS__=JSON.parse(JSON.stringify(modelPreviewDiagnostics))}
  const elapsed=now-diagnosticFrameWindow
  if(elapsed>=1000){renderDiagnostics.fps=+(diagnosticFrameCount*1000/elapsed).toFixed(1);diagnosticFrameCount=0;diagnosticFrameWindow=now}
  Object.assign(renderDiagnostics,{rendererReady:!!renderer,contextLost:gl.isContextLost(),canvasWidth:driveCanvas.width,canvasHeight:driveCanvas.height,cssWidth:+rect.width.toFixed(1),cssHeight:+rect.height.toFixed(1),drawCalls:renderer.info.render.calls,triangles:renderer.info.render.triangles,gpuGeometries:renderer.info.memory.geometries,gpuTextures:renderer.info.memory.textures,visibleMeshes,totalMeshes,roadVisible:roadGroup.visible&&road.visible,showroomVisible:showroom.visible,vehicleLoaded:!!carMesh,vehicleVisible,vehicleBounds,cameraPosition:camera.position.toArray().map(v=>+v.toFixed(2)),cameraDirection:direction.toArray().map(v=>+v.toFixed(3)),frameCount:renderDiagnostics.frameCount,lastRenderAt:+now.toFixed(1)})
  const status=renderDiagnostics.lastRenderError?'RENDER ERROR':renderDiagnostics.contextLost?'WEBGL CONTEXT LOST':renderDiagnostics.canvasWidth>0&&renderDiagnostics.canvasHeight>0&&renderDiagnostics.drawCalls>0&&renderDiagnostics.visibleMeshes>0?'RENDER PASS':'RENDER CHECK'
- const el=document.getElementById('za-render-diagnostics');if(el)el.textContent=status+' · '+renderDiagnostics.canvasWidth+'×'+renderDiagnostics.canvasHeight+' · '+renderDiagnostics.drawCalls+' calls / '+renderDiagnostics.triangles+' tris · '+renderDiagnostics.visibleMeshes+'/'+renderDiagnostics.totalMeshes+' meshes · '+(renderDiagnostics.vehicleVisible?'CAR VISIBLE':'CAR NOT VISIBLE')+' · '+(renderDiagnostics.roadVisible?'ROAD ON':'ROAD OFF')+' · '+renderDiagnostics.fps+' FPS · frames '+renderDiagnostics.frameCount+' · GEOM '+renderDiagnostics.gpuGeometries+' · TEX '+renderDiagnostics.gpuTextures+' · GEN '+renderDiagnostics.rendererGeneration+' · rebuild '+renderDiagnostics.rebuildSucceeded+'/'+renderDiagnostics.rebuildAttempts+' · losses '+renderDiagnostics.contextLossCount+' · restores '+renderDiagnostics.contextRestorationCount+' · RECOVERY '+renderDiagnostics.recoveryStage+' · GPU '+renderDiagnostics.gpuRenderer+' · ATTR '+JSON.stringify(renderDiagnostics.contextAttributes)+' · LOSS '+(renderDiagnostics.contextLossStatusMessage||'none')+(renderDiagnostics.shaderCompileError?' · SHADER '+renderDiagnostics.shaderCompileError:'')+(renderDiagnostics.lastRenderError?' · '+renderDiagnostics.lastRenderError:'')
+ const el=document.getElementById('za-render-diagnostics');if(el)el.textContent='MODEL '+modelPreviewDiagnostics.state.toUpperCase()+' · '+(modelPreviewDiagnostics.loadedAsset||modelPreviewDiagnostics.requestedAsset||'no asset')+' · CAR MESH '+carVisibleMeshCount+'/'+carMeshCount+' · FRUSTUM '+(modelPreviewDiagnostics.inCameraFrustum?'IN':'OUT')+' · '+status+' · '+renderDiagnostics.canvasWidth+'×'+renderDiagnostics.canvasHeight+' · '+renderDiagnostics.drawCalls+' calls / '+renderDiagnostics.triangles+' tris · '+renderDiagnostics.visibleMeshes+'/'+renderDiagnostics.totalMeshes+' meshes · '+(renderDiagnostics.vehicleVisible?'CAR VISIBLE':'CAR NOT VISIBLE')+' · '+(renderDiagnostics.roadVisible?'ROAD ON':'ROAD OFF')+' · '+renderDiagnostics.fps+' FPS · frames '+renderDiagnostics.frameCount+' · GEOM '+renderDiagnostics.gpuGeometries+' · TEX '+renderDiagnostics.gpuTextures+' · GEN '+renderDiagnostics.rendererGeneration+' · rebuild '+renderDiagnostics.rebuildSucceeded+'/'+renderDiagnostics.rebuildAttempts+' · losses '+renderDiagnostics.contextLossCount+' · restores '+renderDiagnostics.contextRestorationCount+' · RECOVERY '+renderDiagnostics.recoveryStage+' · GPU '+renderDiagnostics.gpuRenderer+' · ATTR '+JSON.stringify(renderDiagnostics.contextAttributes)+' · LOSS '+(renderDiagnostics.contextLossStatusMessage||'none')+(renderDiagnostics.shaderCompileError?' · SHADER '+renderDiagnostics.shaderCompileError:'')+(renderDiagnostics.lastRenderError?' · '+renderDiagnostics.lastRenderError:'')
  if(typeof window!=='undefined')window.__ZA_RENDER_DIAGNOSTICS__=JSON.parse(JSON.stringify(renderDiagnostics))
 }
 function runMinimalWebGLProbe(onReleased){
@@ -278,8 +279,12 @@ throttleButton.addEventListener('click',()=>{runThrottleTest().catch(error=>{thr
 if(typeof window!=='undefined'){window.__ZA_WHEEL_AUDIT__=wheelAuditRegistry;window.__ZA_EXPORT_WHEEL_AUDIT__=exportWheelAudit;window.__ZA_GET_WHEEL_CONTACT__=()=>JSON.parse(JSON.stringify(wheelContactTelemetry));window.__ZA_RENDER_DIAGNOSTICS__=renderDiagnostics;window.__ZA_RENDER_STAGE_TEST__=renderStageTest;window.__ZA_RUN_RENDER_STAGE_TEST__=runProgressiveRenderTest}
 auditRun.addEventListener('click',async()=>{if(auditRunning)return;auditRunning=true;const runId=++wheelAuditRunId;auditRun.disabled=true;auditRun.textContent='AUDITING 0/7';wheelAuditRegistry.clear();renderWheelAudit();let completed=0;try{for(const spec of CARS){if(runId!==wheelAuditRunId)break;const startedAt=Date.now();wheelAuditRegistry.set(spec.name,{asset:spec.asset,runId, status:'loading',valid:false,error:null,attemptedAt:new Date(startedAt).toISOString(),found:[],missing:['FL','FR','RL','RR'],wheels:[]});renderWheelAudit();try{const auditedModel=await loadVehicle(spec);const report=wheelAuditRegistry.get(spec.name);disposeVehicleModel(auditedModel);wheelAuditRegistry.set(spec.name,{...report,runId,status:'success',error:null,finishedAt:new Date().toISOString(),durationMs:Date.now()-startedAt})}catch(error){const message=String(error?.message||error||'Unknown asset load failure');console.error('Wheel audit asset failed:',spec.name,spec.asset,error);wheelAuditRegistry.set(spec.name,{asset:spec.asset,runId,status:'failed',valid:false,error:message,attemptedAt:new Date(startedAt).toISOString(),finishedAt:new Date().toISOString(),durationMs:Date.now()-startedAt,found:[],missing:['FL','FR','RL','RR'],wheels:[]})}completed++;auditRun.textContent='AUDITING '+completed+'/'+CARS.length;renderWheelAudit()}const snapshot=wheelAuditSnapshot();auditRun.textContent=snapshot.failedAssets?'AUDIT DONE · '+snapshot.failedAssets+' FAILED':'AUDIT COMPLETE'}finally{auditRunning=false;auditRun.disabled=false}})
 async function loadVehicle(spec){
+  modelPreviewDiagnostics.state='loading';modelPreviewDiagnostics.requestedAsset=spec.asset;modelPreviewDiagnostics.loadedAsset=null;modelPreviewDiagnostics.loadStartedAt=new Date().toISOString();modelPreviewDiagnostics.loadFinishedAt=null;modelPreviewDiagnostics.loadDurationMs=null;modelPreviewDiagnostics.lastError=null;modelPreviewDiagnostics.meshCount=0;modelPreviewDiagnostics.visibleMeshCount=0;modelPreviewDiagnostics.materialCount=0;modelPreviewDiagnostics.triangleEstimate=0;modelPreviewDiagnostics.worldBounds=null;modelPreviewDiagnostics.inCameraFrustum=false
+  if(typeof window!=='undefined')window.__ZA_MODEL_PREVIEW_DIAGNOSTICS__=JSON.parse(JSON.stringify(modelPreviewDiagnostics))
+  const loadStarted=performance.now()
   if(!modelCache.has(spec.asset)){const pending=modelLoader.loadAsync(spec.asset);modelCache.set(spec.asset,pending);pending.catch(()=>{if(modelCache.get(spec.asset)===pending)modelCache.delete(spec.asset)})}
-  const gltf=await modelCache.get(spec.asset)
+  let gltf
+  try{gltf=await modelCache.get(spec.asset)}catch(error){modelPreviewDiagnostics.state='failed';modelPreviewDiagnostics.lastError=String(error?.message||error);modelPreviewDiagnostics.loadFinishedAt=new Date().toISOString();modelPreviewDiagnostics.loadDurationMs=+(performance.now()-loadStarted).toFixed(1);if(typeof window!=='undefined')window.__ZA_MODEL_PREVIEW_DIAGNOSTICS__=JSON.parse(JSON.stringify(modelPreviewDiagnostics));throw error}
   const model=gltf.scene.clone(true)
   const paintMaterials=[],materialCloneCache=new Map()
   model.traverse(node=>{
@@ -463,6 +468,10 @@ async function loadVehicle(spec){
   model.traverse(node=>{if(node.isMesh)model.userData.meshOptimization.retainedMeshCount++})
   model.userData.wheels=wheels
   model.userData.spec=spec
+  let previewMeshes=0,previewMaterials=new Set(),previewTriangles=0
+  model.traverse(node=>{if(!node.isMesh)return;previewMeshes++;for(const material of (Array.isArray(node.material)?node.material:[node.material]))if(material)previewMaterials.add(material);const position=node.geometry?.attributes?.position;if(position)previewTriangles+=Math.floor(position.count/3)})
+  modelPreviewDiagnostics.state='loaded';modelPreviewDiagnostics.loadedAsset=spec.asset;modelPreviewDiagnostics.loadFinishedAt=new Date().toISOString();modelPreviewDiagnostics.loadDurationMs=+(performance.now()-loadStarted).toFixed(1);modelPreviewDiagnostics.meshCount=previewMeshes;modelPreviewDiagnostics.visibleMeshCount=previewMeshes;modelPreviewDiagnostics.materialCount=previewMaterials.size;modelPreviewDiagnostics.triangleEstimate=previewTriangles
+  if(typeof window!=='undefined')window.__ZA_MODEL_PREVIEW_DIAGNOSTICS__=JSON.parse(JSON.stringify(modelPreviewDiagnostics))
   model.userData.paintMaterials=paintMaterials
   model.userData.wheelRadius=wheels.length?THREE.MathUtils.clamp(wheels.reduce((sum,w)=>sum+w.radius,0)/wheels.length,.18,.75):.36
   const expectedCorners=['FL','FR','RL','RR'],foundCorners=wheels.map(w=>(w.front?'F':'R')+(w.side?'R':'L'))
@@ -509,6 +518,7 @@ if(typeof window!=='undefined')window.__ZA_INPUT_DIAGNOSTICS__=inputDiagnostics
 let selectionToken=0
 async function selectCar(index){
   selected=index;const token=++selectionToken,spec=CARS[index]
+  modelPreviewDiagnostics.selectionIndex=index;modelPreviewDiagnostics.selectionName=spec.name;modelPreviewDiagnostics.state='loading';modelPreviewDiagnostics.lastError=null;if(typeof window!=='undefined')window.__ZA_MODEL_PREVIEW_DIAGNOSTICS__=JSON.parse(JSON.stringify(modelPreviewDiagnostics))
   if(carMesh){carAnchor.remove(carMesh);disposeVehicleModel(carMesh);carMesh=null}
   $('hud-model').textContent=spec.name
   document.querySelectorAll('.car-card').forEach((c,i)=>c.classList.toggle('selected',i===index))
@@ -516,12 +526,13 @@ async function selectCar(index){
   try{
     const model=await loadVehicle(spec)
     if(token!==selectionToken)return
-    carMesh=model;carAnchor.add(carMesh)
+    carMesh=model;carAnchor.add(carMesh);carAnchor.updateMatrixWorld(true)
     applyPaint(paintByCar.get(index)??0)
     $('start-drive').disabled=false;$('start-drive').textContent='START DRIVE'
   }catch(error){
     console.error('Vehicle model failed to load:',spec.name,error)
     if(token!==selectionToken)return
+    modelPreviewDiagnostics.state='failed';modelPreviewDiagnostics.lastError=String(error?.message||error);modelPreviewDiagnostics.loadFinishedAt=new Date().toISOString();if(typeof window!=='undefined')window.__ZA_MODEL_PREVIEW_DIAGNOSTICS__=JSON.parse(JSON.stringify(modelPreviewDiagnostics))
     $('start-drive').disabled=true;$('start-drive').textContent='MODEL UNAVAILABLE'
     toast('Could not load this vehicle model')
   }
