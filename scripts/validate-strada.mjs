@@ -60,7 +60,7 @@ check('Production output directory exists',entries.isDirectory())
 const assetFiles=await readdir(resolve(dist,'assets'))
 check('Three.js extracted to a dedicated engine chunk',assetFiles.some(name=>name.startsWith('three-engine-')&&name.endsWith('.js')))
 check('Heavy renderer emitted as a separate lazy chunk',assetFiles.some(name=>name.startsWith('renderer-')&&name.endsWith('.js')))
-check('World, cockpit, effects and vehicle modules are split into dedicated chunks',['strada-world','strada-cockpit','strada-effects','strada-vehicles'].every(prefix=>assetFiles.some(name=>name.startsWith(prefix+'-')&&name.endsWith('.js'))))
+check('Cyclic world, cockpit, effects and vehicle families are left to Rollup dependency-aware chunking',!((await readFile(resolve(process.cwd(),'scripts/strada.vite.config.mjs'),'utf8')).match(/'strada-(?:world|cockpit|effects|vehicles)'\s*:/)))
 check('Independent audio DSP modules are emitted as a dedicated chunk',assetFiles.some(name=>name.startsWith('strada-audio-dsp-')&&name.endsWith('.js')))
 for(const [label,file] of [['road hardware','road-hardware.js'],['sign kits','sign-kits.js'],['road bands','road-bands.js']]){
   const moduleSource=await read('src/'+file)
