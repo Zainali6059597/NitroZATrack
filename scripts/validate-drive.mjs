@@ -369,7 +369,7 @@ const rendererRecoveryChecks = [
  ['old renderer references are cleared before replacement','renderer=null;stradaCompat=null;renderDiagnostics.rendererReady=false'],
  ['frame loop safely pauses rendering while renderer is being replaced','if(!renderer||!stradaCompat)return'],
  ['recovery waits for GPU slot','renderDiagnostics.recoveryStage=\'WAITING FOR GPU SLOT\''],
- ['recovery does not force-loss an already lost context','previousRenderer.dispose()'],
+ ['recovery does not force-loss an already lost context','previousRenderer?.dispose()'],
  ['replacement context uses low-power preference',"powerPreference:'low-power'"],
  ['replacement context waits across animation frames','requestAnimationFrame(()=>requestAnimationFrame(()=>setTimeout(createReplacement,900)))'],
  ['recovery retries use a backoff','setTimeout(()=>rebuildRenderer(retryCanvas),3500)'],
