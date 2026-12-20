@@ -43,3 +43,5 @@
  .car-info small{font-size:6px;letter-spacing:0}
  .garage-bottom{font-size:7px;letter-spacing:1px}
 }
+
+.bind-panel{position:fixed;z-index:20;left:50%;top:50%;transform:translate(-50%,-50%);width:min(92vw,460px);max-height:82vh;overflow:auto;padding:20px;background:#090f19f5;border:1px solid #465568;box-shadow:0 20px 80px #000b;color:#f5f7fb}.bind-head{display:flex;justify-content:space-between;align-items:center;letter-spacing:2px;font-size:11px}.bind-head button,.bind-grid button,.bind-reset{background:#172231;color:#fff;border:1px solid #3a4b5e;padding:10px;cursor:pointer}.bind-panel p{font-size:10px;color:#aab7c6}.bind-grid{display:grid;grid-template-columns:1fr 1fr;gap:7px}.bind-grid button{display:flex;justify-content:space-between;font-size:9px}.bind-grid b{color:#f06a76}.bind-reset{width:100%;margin-top:9px;font-size:9px;letter-spacing:1px}
