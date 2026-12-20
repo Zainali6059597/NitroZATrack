@@ -119,7 +119,7 @@ PY
 cp "$ROOT/za-drive.html" "$SRC/za-drive.html"
 cp "$ROOT/vite.config.js" "$SRC/vite.config.js"
 cp "$ROOT/src/za-drive.js" "$SRC/src/za-drive.js"
-cp "$ROOT/src/za-drive.css" "$SRC/src/za-drive.css"
+cp "$ROOT/src/za-drive.css" "$SRC/src/za-drive.css"\ncp "$ROOT/webgl-diagnostics.html" "$SRC/webgl-diagnostics.html"\ncp "$ROOT/src/webgl-diagnostics.js" "$SRC/src/webgl-diagnostics.js"\ncp "$ROOT/src/webgl-diagnostics.css" "$SRC/src/webgl-diagnostics.css"
 
 # Fail the deployment early if wheel-rig or handling invariants regress.
 node --check "$ROOT/src/za-drive.js"
