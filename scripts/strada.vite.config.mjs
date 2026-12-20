@@ -110,11 +110,11 @@ const rendererBundleReport={
 export default defineConfig({
   root,
   base:'./',
+  plugins:[rendererBundleReport],
   build:{
     outDir:resolve(process.cwd(),'dist'),
     emptyOutDir:true,
     sourcemap:false,
-    plugins:[rendererBundleReport],
     rollupOptions:{
       onwarn(warning,defaultHandler){
         if(warning.code==='CIRCULAR_CHUNK')throw new Error('Renderer chunk regression: '+warning.message)
