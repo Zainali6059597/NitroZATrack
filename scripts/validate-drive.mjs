@@ -341,7 +341,16 @@ const diagnosticChecks = [
   ['sustained frame count', 'report.frameCount=frames'],
   ['GPU identity report', 'UNMASKED_RENDERER_WEBGL'],
   ['context loss and restoration events', "event:'restored'"],
-  ['diagnostic result exposed to browser', 'window.__ZA_WEBGL_DIAGNOSTIC__=report']
+  ['diagnostic result exposed to browser', 'window.__ZA_WEBGL_DIAGNOSTIC__=report'],
+  ['raw WebGL probe explicitly releases its temporary context', "getExtension('WEBGL_lose_context')"],
+  ['raw probe shrinks and detaches its temporary canvas', 'c.width=1;c.height=1;c.remove?.()'],
+  ['cube stage reports running state before animation', "$('cube-status').textContent='RUNNING'"],
+  ['cube stage has a bounded watchdog', 'Cube stage timed out before completing sustained rendering'],
+  ['context loss finalizes cube stage as failed', "finish(false,'WebGL context lost during cube test')"],
+  ['cube stage catches render exceptions and finalizes', "finish(false,'Cube render threw: '+e.message)"],
+  ['completion is idempotent', 'if(report.completed)return'],
+  ['sustained test only passes after at least 60 rendered frames', 'frames>=60&&!contextLost&&glError===gl.NO_ERROR'],
+  ['diagnostics include explicit completion state', 'completed:false']
 ]
 const diagnosticMissing = diagnosticChecks.filter(([, token]) => !diagnosticSource.includes(token) && !diagnosticHtml.includes(token)).map(([label]) => label)
 if (!diagnosticHtml.includes('src="/src/webgl-diagnostics.js"')) diagnosticMissing.push('diagnostic page loads isolated test module')
