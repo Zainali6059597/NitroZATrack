@@ -5,6 +5,10 @@ if (!path) throw new Error('Usage: validate-drive.mjs <source-file>')
 const source = fs.readFileSync(path, 'utf8')
 const required = [
   ['Strada fidelity module imported by ZA renderer', "from './strada-fidelity.js'"],
+  ['isolated Strada compatibility adapter imported', "from './strada-compat.js'"],
+  ['adapter initialized with existing ZA scene and renderer', 'new StradaCompatibilityAdapter({renderer,scene,camera,canvas:driveCanvas,road'],
+  ['adapter recreated with ZA renderer after context recovery', 'stradaCompat=new StradaCompatibilityAdapter({renderer,scene,camera,canvas:driveCanvas,road'],
+  ['main frame loop renders through compatibility adapter', 'stradaCompat.render();renderDiagnostics.frameCount++'],
   ['Strada GPU pixel-budget scaling used by ZA renderer', 'stradaScreenScale(innerWidth,innerHeight,devicePixelRatio,mobileRender?.82:1,520000)'],
   ['renderer reconfiguration preserves Strada pixel-budget scaling', 'target.setPixelRatio(Math.max(.65,stradaScreenScale(innerWidth,innerHeight,devicePixelRatio,mobileRender?.82:1,520000)))'],
   ['four-corner wheel aliases', "key:'FL'"],
@@ -221,7 +225,23 @@ const required = [
   ['visible GPU stage test result panel', 'id="za-render-stage-result"']
 
 ]
+const adapterSource = fs.readFileSync(new URL('../src/strada-compat.js', import.meta.url), 'utf8')
+const adapterChecks = [
+  ['adapter retains existing ZA renderer', "rendererOwnership:'existing ZA Three.WebGLRenderer'"],
+  ['adapter retains ZA scene and camera', "sceneOwnership:'existing ZA scene and camera'"],
+  ['adapter uses Strada pixel-budget policy', 'screenScale(width,height,devicePixelRatio,coarse?.82:1,520000)'],
+  ['adapter keeps ZA GLTF vehicle contract', 'ZA GLTF scene graph; no Strada Motor conversion'],
+  ['adapter keeps ZA road mesh contract', 'existing ZA road mesh; no Strada route replacement'],
+  ['adapter reads telemetry without simulation writes', 'simulationReadOnly:true'],
+  ['Strada LightRig incompatibility documented', 'requires Strada-specific texture maps and GLSL uniform bank'],
+  ['Strada Optics incompatibility documented', 'requires Strada render targets, air pass and reconstruction pipeline'],
+  ['Strada SurfaceImages incompatibility documented', 'requires Strada asset bank and asynchronous surface texture manifest'],
+  ['Strada Motor incompatibility documented', 'requires Strada vehicleData body/wheel geometry schema and shader rig']
+]
+const adapterMissing = adapterChecks.filter(([, token]) => !adapterSource.includes(token)).map(([label]) => label)
+if (adapterMissing.length) { console.error('Build 46 compatibility validation FAILED:'); for (const item of adapterMissing) console.error(' - ' + item); process.exit(1) }
 const missing = required.filter(([, token]) => !source.includes(token)).map(([label]) => label)
+missing.push(...adapterMissing.map(x=>'adapter: '+x))
 const css = fs.readFileSync(new URL('../src/za-drive.css', import.meta.url), 'utf8')
 const cssRequired = [
   ['garage selector leaves 3D vehicle visible', 'width:min(54vw,760px)'],
