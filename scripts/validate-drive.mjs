@@ -225,6 +225,21 @@ const required = [
   ['visible GPU stage test result panel', 'id="za-render-stage-result"']
 
 ]
+const streamingSource = fs.readFileSync(new URL('../src/strada-streaming.js', import.meta.url), 'utf8')
+const streamingChecks = [
+  ['static scenery split into independently streamed GPU chunks', 'splitInstancedMeshByZ(mesh,THREE,{trackLength:1800,chunkLength:225})'],
+  ['spatial chunks use wrapped road-relative visibility', 'updateChunkVisibility(staticStreamChunks,roadOffset,{trackLength:1800,viewDistance:480})'],
+  ['chunk visibility uses track wraparound', 'center+trackLength/2)%trackLength'],
+  ['inactive chunk meshes are culled', 'mesh.visible=active'],
+  ['streaming telemetry reports visible and culled chunks', 'culledChunks:result.culled'],
+  ['static instance batches preserve source geometry and material', 'new THREE.InstancedMesh(source.geometry,source.material,matrices.length)'],
+  ['source instance batches are removed after chunk migration', 'parent.remove(source)'],
+  ['chunk matrices preserve original instance transforms', 'mesh.setMatrixAt(i,m)'],
+  ['vehicle disposal is idempotent', 'disposedVehicleModels.has(model)'],
+  ['streaming update is connected to road travel', 'updateEnvironmentStreaming(roadOffset)']
+]
+const streamingMissing = streamingChecks.filter(([,token]) => !(source+streamingSource).includes(token)).map(([label])=>label)
+if(streamingMissing.length){console.error('ZA Racing streaming validation FAILED:');for(const item of streamingMissing)console.error(' - '+item);process.exit(1)}
 const adapterSource = fs.readFileSync(new URL('../src/strada-compat.js', import.meta.url), 'utf8')
 const adapterChecks = [
   ['adapter retains existing ZA renderer', "rendererOwnership:'existing ZA Three.WebGLRenderer'"],
