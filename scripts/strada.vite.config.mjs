@@ -23,6 +23,9 @@ const groups={
     'damage-glass.js','damage-lenses.js','damage-trim.js','debris.js','contact-trails.js',
     'contact.js','incident.js','dent-lamps.js','patina.js'
   ],
+  'strada-audio-dsp':[
+    'sonic-power.js','sonic-traffic.js','sonic-road.js','sonic-weather.js','sonic-ambience.js'
+  ],
   'strada-vehicles':[
     'motor.js','chassis.js','ride.js','thermals.js','aero.js','flex.js','wishbone.js',
     'calipers.js','rolling.js','rim.js','glance.js','livery.js','sonic-power.js'
