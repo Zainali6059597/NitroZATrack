@@ -36,12 +36,15 @@ function inspectRenderState(now){
  if(elapsed>=1000){renderDiagnostics.fps=+(diagnosticFrameCount*1000/elapsed).toFixed(1);diagnosticFrameCount=0;diagnosticFrameWindow=now}
  Object.assign(renderDiagnostics,{rendererReady:!!renderer,contextLost:gl.isContextLost(),canvasWidth:driveCanvas.width,canvasHeight:driveCanvas.height,cssWidth:+rect.width.toFixed(1),cssHeight:+rect.height.toFixed(1),drawCalls:renderer.info.render.calls,triangles:renderer.info.render.triangles,gpuGeometries:renderer.info.memory.geometries,gpuTextures:renderer.info.memory.textures,visibleMeshes,totalMeshes,roadVisible:roadGroup.visible&&road.visible,showroomVisible:showroom.visible,vehicleLoaded:!!carMesh,vehicleVisible,vehicleBounds,cameraPosition:camera.position.toArray().map(v=>+v.toFixed(2)),cameraDirection:direction.toArray().map(v=>+v.toFixed(3)),frameCount:renderDiagnostics.frameCount,lastRenderAt:+now.toFixed(1)})
  const status=renderDiagnostics.lastRenderError?'RENDER ERROR':renderDiagnostics.contextLost?'WEBGL CONTEXT LOST':renderDiagnostics.canvasWidth>0&&renderDiagnostics.canvasHeight>0&&renderDiagnostics.drawCalls>0&&renderDiagnostics.visibleMeshes>0?'RENDER PASS':'RENDER CHECK'
- const el=document.getElementById('za-render-diagnostics');if(el)el.textContent=status+' · '+renderDiagnostics.canvasWidth+'×'+renderDiagnostics.canvasHeight+' · '+renderDiagnostics.drawCalls+' calls / '+renderDiagnostics.triangles+' tris · '+renderDiagnostics.visibleMeshes+'/'+renderDiagnostics.totalMeshes+' meshes · '+(renderDiagnostics.vehicleVisible?'CAR VISIBLE':'CAR NOT VISIBLE')+' · '+(renderDiagnostics.roadVisible?'ROAD ON':'ROAD OFF')+' · '+renderDiagnostics.fps+' FPS · frames '+renderDiagnostics.frameCount+' · GEOM '+renderDiagnostics.gpuGeometries+' · TEX '+renderDiagnostics.gpuTextures+' · losses '+renderDiagnostics.contextLossCount+(renderDiagnostics.lastRenderError?' · '+renderDiagnostics.lastRenderError:'')
+ const el=document.getElementById('za-render-diagnostics');if(el)el.textContent=status+' · '+renderDiagnostics.canvasWidth+'×'+renderDiagnostics.canvasHeight+' · '+renderDiagnostics.drawCalls+' calls / '+renderDiagnostics.triangles+' tris · '+renderDiagnostics.visibleMeshes+'/'+renderDiagnostics.totalMeshes+' meshes · '+(renderDiagnostics.vehicleVisible?'CAR VISIBLE':'CAR NOT VISIBLE')+' · '+(renderDiagnostics.roadVisible?'ROAD ON':'ROAD OFF')+' · '+renderDiagnostics.fps+' FPS · frames '+renderDiagnostics.frameCount+' · GEOM '+renderDiagnostics.gpuGeometries+' · TEX '+renderDiagnostics.gpuTextures+' · GEN '+renderDiagnostics.rendererGeneration+' · rebuild '+renderDiagnostics.rebuildSucceeded+'/'+renderDiagnostics.rebuildAttempts+' · losses '+renderDiagnostics.contextLossCount+(renderDiagnostics.lastRenderError?' · '+renderDiagnostics.lastRenderError:'')
  if(typeof window!=='undefined')window.__ZA_RENDER_DIAGNOSTICS__=JSON.parse(JSON.stringify(renderDiagnostics))
 }
-function runMinimalWebGLProbe(){
- let result={testedAt:new Date().toISOString(),supported:false,contextType:null,version:null,maxTextureSize:null,clearPixel:null,clearSucceeded:false,error:null}
+function runMinimalWebGLProbe(onReleased){
+ let result={testedAt:new Date().toISOString(),supported:false,contextType:null,version:null,maxTextureSize:null,clearPixel:null,clearSucceeded:false,contextReleased:false,error:null}
  const probeCanvas=document.createElement('canvas');probeCanvas.width=probeCanvas.height=16
+ let released=false
+ const publish=()=>{if(typeof window!=='undefined')window.__ZA_WEBGL_PROBE__=result;const panel=document.getElementById('za-webgl-probe');if(panel)panel.textContent='FRESH CONTEXT PROBE · '+(result.clearSucceeded?'PASS':'FAIL')+' · '+(result.contextType||'none')+' · '+(result.version||result.error||'no details')+' · MAX TEX '+(result.maxTextureSize||'—')+' · PIXEL '+(result.clearPixel||'—')+' · RELEASE '+(result.contextReleased?'YES':'PENDING')}
+ const finish=()=>{if(released)return;released=true;result.contextReleased=true;probeCanvas.remove();publish();if(typeof onReleased==='function')onReleased()}
  try{
   const gl=probeCanvas.getContext('webgl2',{alpha:false,antialias:false,depth:false,stencil:false,preserveDrawingBuffer:false})||probeCanvas.getContext('webgl',{alpha:false,antialias:false,depth:false,stencil:false,preserveDrawingBuffer:false})
   if(!gl)throw new Error('Fresh WebGL context creation returned null')
@@ -50,12 +53,11 @@ function runMinimalWebGLProbe(){
   gl.viewport(0,0,16,16);gl.clearColor(.2,.4,.6,1);gl.clear(gl.COLOR_BUFFER_BIT)
   const pixel=new Uint8Array(4);gl.readPixels(0,0,1,1,gl.RGBA,gl.UNSIGNED_BYTE,pixel)
   result.clearPixel=Array.from(pixel);result.clearSucceeded=pixel[0]>=48&&pixel[0]<=55&&pixel[1]>=99&&pixel[1]<=107&&pixel[2]>=150&&pixel[2]<=158&&gl.getError()===gl.NO_ERROR
-  const lose=gl.getExtension('WEBGL_lose_context');if(lose)lose.loseContext()
- }catch(error){result.error=String(error?.message||error)}
- probeCanvas.remove()
- if(typeof window!=='undefined')window.__ZA_WEBGL_PROBE__=result
- const panel=document.getElementById('za-webgl-probe');if(panel)panel.textContent='FRESH CONTEXT PROBE · '+(result.clearSucceeded?'PASS':'FAIL')+' · '+(result.contextType||'none')+' · '+(result.version||result.error||'no details')+' · MAX TEX '+(result.maxTextureSize||'—')+' · PIXEL '+(result.clearPixel||'—')
- return result
+  const lose=gl.getExtension('WEBGL_lose_context')
+  if(lose){probeCanvas.addEventListener('webglcontextlost',finish,{once:true});publish();lose.loseContext();setTimeout(finish,1200)}
+  else finish()
+ }catch(error){result.error=String(error?.message||error);finish()}
+ publish();return result
 }
 function configureRenderer(target){
  target.setPixelRatio(Math.max(.65,Math.min(devicePixelRatio,mobileRender?.82:1,Math.sqrt(520000/(innerWidth*innerHeight)))))
@@ -74,15 +76,16 @@ function rebuildRenderer(lostCanvas){
   renderDiagnostics.rendererReady=true;renderDiagnostics.contextLost=false;renderDiagnostics.rendererGeneration++;renderDiagnostics.rebuildSucceeded++;renderDiagnostics.lastRenderError=null;renderDiagnostics.frameCount=0
   diagnosticFrameWindow=performance.now();diagnosticFrameCount=0;last=performance.now()
   console.info('ZA Racing renderer recreated on a fresh canvas after WebGL context loss')
- }catch(error){renderDiagnostics.rendererReady=false;renderDiagnostics.lastRenderError='fresh renderer rebuild failed: '+String(error?.message||error);console.error('ZA Racing fresh renderer rebuild failed:',error)}
+ }catch(error){renderDiagnostics.rendererReady=false;renderDiagnostics.lastRenderError='fresh renderer rebuild failed: '+String(error?.message||error);console.error('ZA Racing fresh renderer rebuild failed:',error);if(renderDiagnostics.rebuildAttempts<2){renderDiagnostics.rebuildAttempts++;const retryCanvas=driveCanvas;setTimeout(()=>rebuildRenderer(retryCanvas),1400)}}
 }
 function attachRendererContextEvents(canvas){
  canvas.addEventListener('webglcontextlost',event=>{
   event.preventDefault();if(canvas!==driveCanvas)return
   renderDiagnostics.contextLost=true;renderDiagnostics.contextLossCount++;renderDiagnostics.contextLostAt=performance.now();renderDiagnostics.lastRenderError='WebGL context lost'+(event.statusMessage?' · '+event.statusMessage:'')
   console.error('ZA Racing WebGL context lost; testing fresh context and recreating renderer')
-  if(!window.__ZA_WEBGL_PROBE__)runMinimalWebGLProbe()
-  if(renderDiagnostics.rebuildAttempts<2){renderDiagnostics.rebuildAttempts++;const lost=canvas;requestAnimationFrame(()=>rebuildRenderer(lost))}
+  const scheduleRebuild=()=>{if(renderDiagnostics.rebuildAttempts<2){renderDiagnostics.rebuildAttempts++;const lost=canvas;requestAnimationFrame(()=>rebuildRenderer(lost))}}
+  if(!window.__ZA_WEBGL_PROBE__)runMinimalWebGLProbe(scheduleRebuild)
+  else setTimeout(scheduleRebuild,350)
  })
  canvas.addEventListener('webglcontextrestored',()=>{
   if(canvas!==driveCanvas)return
@@ -171,7 +174,7 @@ const modelCache=new Map()
 const wheelAuditRegistry=new Map()
 const wheelContactTelemetry={updatedAt:null,sampleCount:0,vehicle:null,active:false,speed:0,wheels:[],summary:{grounded:0,airborne:0,compressed:0,rebounding:0}}
 if(typeof window!=='undefined'){window.__ZA_WHEEL_AUDIT__=wheelAuditRegistry;window.__ZA_WHEEL_CONTACT__=wheelContactTelemetry}
-const auditPanel=document.createElement('section');auditPanel.id='za-wheel-audit';auditPanel.style.cssText='position:fixed;z-index:30;right:12px;bottom:12px;width:min(390px,calc(100vw - 24px));max-height:42vh;overflow:auto;padding:10px 12px;background:rgba(8,12,19,.94);border:1px solid #34516d;border-radius:10px;color:#e9f2ff;font:11px/1.45 ui-monospace,monospace;box-shadow:0 8px 28px #0008;';auditPanel.innerHTML='<div style="display:flex;gap:6px;align-items:center;justify-content:space-between;flex-wrap:wrap"><b>WHEEL RIG AUDIT · 7 ASSETS · BUILD 37</b><span style="display:flex;gap:5px;flex-wrap:wrap"><button id="za-audit-run" type="button" style="background:#1c4161;color:white;border:1px solid #4d83a9;border-radius:6px;padding:5px 8px;font:inherit">RUN ALL 7</button><button id="za-throttle-test" type="button" style="background:#24452f;color:#d8ffe3;border:1px solid #4b8b5d;border-radius:6px;padding:5px 8px;font:inherit">RUN 4S THROTTLE TEST</button><button id="za-audit-export" type="button" style="background:#182b3c;color:#bfe2ff;border:1px solid #41627c;border-radius:6px;padding:5px 8px;font:inherit" disabled>EXPORT JSON</button></span></div><div id="za-render-diagnostics" style="margin-top:8px;padding:7px 8px;border:1px solid #31536d;border-radius:6px;background:#0d1a27;color:#b9d8ef">RENDER CHECK · waiting for first frame</div><div id="za-webgl-probe" style="margin-top:6px;padding:7px 8px;border:1px solid #6b4c32;border-radius:6px;background:#21170f;color:#ffd9aa">FRESH CONTEXT PROBE · waiting</div><div id="za-input-diagnostics" style="margin-top:6px;padding:7px 8px;border:1px solid #31536d;border-radius:6px;background:#0d1a27;color:#b9d8ef">INPUT · waiting</div><div id="za-throttle-result" style="margin-top:6px;padding:7px 8px;border:1px solid #29465c;border-radius:6px;background:#0d1a27;color:#b9d8ef">THROTTLE TEST · idle</div><div id="za-contact-telemetry" style="margin-top:8px;padding:7px 8px;border:1px solid #29465c;border-radius:6px;background:#0d1a27;color:#b9d8ef">CONTACT TELEMETRY · waiting for vehicle</div><pre id="za-audit-output" style="white-space:pre-wrap;overflow-wrap:anywhere;margin:8px 0 0">No models audited yet.</pre>';document.body.append(auditPanel)
+const auditPanel=document.createElement('section');auditPanel.id='za-wheel-audit';auditPanel.style.cssText='position:fixed;z-index:30;right:12px;bottom:12px;width:min(390px,calc(100vw - 24px));max-height:42vh;overflow:auto;padding:10px 12px;background:rgba(8,12,19,.94);border:1px solid #34516d;border-radius:10px;color:#e9f2ff;font:11px/1.45 ui-monospace,monospace;box-shadow:0 8px 28px #0008;';auditPanel.innerHTML='<div style="display:flex;gap:6px;align-items:center;justify-content:space-between;flex-wrap:wrap"><b>WHEEL RIG AUDIT · 7 ASSETS · BUILD 38</b><span style="display:flex;gap:5px;flex-wrap:wrap"><button id="za-audit-run" type="button" style="background:#1c4161;color:white;border:1px solid #4d83a9;border-radius:6px;padding:5px 8px;font:inherit">RUN ALL 7</button><button id="za-throttle-test" type="button" style="background:#24452f;color:#d8ffe3;border:1px solid #4b8b5d;border-radius:6px;padding:5px 8px;font:inherit">RUN 4S THROTTLE TEST</button><button id="za-audit-export" type="button" style="background:#182b3c;color:#bfe2ff;border:1px solid #41627c;border-radius:6px;padding:5px 8px;font:inherit" disabled>EXPORT JSON</button></span></div><div id="za-render-diagnostics" style="margin-top:8px;padding:7px 8px;border:1px solid #31536d;border-radius:6px;background:#0d1a27;color:#b9d8ef">RENDER CHECK · waiting for first frame</div><div id="za-webgl-probe" style="margin-top:6px;padding:7px 8px;border:1px solid #6b4c32;border-radius:6px;background:#21170f;color:#ffd9aa">FRESH CONTEXT PROBE · waiting</div><div id="za-input-diagnostics" style="margin-top:6px;padding:7px 8px;border:1px solid #31536d;border-radius:6px;background:#0d1a27;color:#b9d8ef">INPUT · waiting</div><div id="za-throttle-result" style="margin-top:6px;padding:7px 8px;border:1px solid #29465c;border-radius:6px;background:#0d1a27;color:#b9d8ef">THROTTLE TEST · idle</div><div id="za-contact-telemetry" style="margin-top:8px;padding:7px 8px;border:1px solid #29465c;border-radius:6px;background:#0d1a27;color:#b9d8ef">CONTACT TELEMETRY · waiting for vehicle</div><pre id="za-audit-output" style="white-space:pre-wrap;overflow-wrap:anywhere;margin:8px 0 0">No models audited yet.</pre>';document.body.append(auditPanel)
 const auditOutput=document.getElementById('za-audit-output'),auditRun=document.getElementById('za-audit-run'),auditExport=document.getElementById('za-audit-export'),contactTelemetryOutput=document.getElementById('za-contact-telemetry')
 let wheelAuditRunId=0,auditRunning=false,testThrottleUntil=0
 const throttleTest={active:false,samples:0,startSpeed:0,peakSpeed:0,startDistance:0,startSampleCount:0,minTravel:0,maxTravel:0,stateChanges:0,lastStates:''}
