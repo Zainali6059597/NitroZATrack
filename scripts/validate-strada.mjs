@@ -1,0 +1,34 @@
+import {readFile,stat} from 'node:fs/promises'
+import {resolve} from 'node:path'
+
+const source=resolve(process.argv[2]||'.')
+const dist=resolve(process.argv[3]||'dist')
+const read=async p=>readFile(resolve(source,p),'utf8')
+const checks=[]
+function check(name,ok){checks.push({name,ok:!!ok})}
+const [index,motor,chassis,ride,thermals,drive,renderer,menu,main]=await Promise.all([
+  read('index.html'),read('src/motor.js'),read('src/chassis.js'),read('src/ride.js'),
+  read('src/thermals.js'),read('src/drive.js'),read('src/renderer.js'),read('src/menu.js'),read('src/main.js')
+])
+check('STRADA boot entry retained',index.includes('./src/boot.js'))
+check('STRADA full renderer retained',renderer.includes('export class Renderer')&&renderer.includes('new T.WebGLRenderer'))
+check('STRADA original drive simulation retained',drive.includes('export class Drive')&&drive.includes('stepChassis'))
+check('STRADA world and route renderer retained',renderer.includes('new Landscape()')&&renderer.includes('new LightRig(maps)'))
+check('Seven named ZA garage cars',[
+  'Porsche 911 Carrera S','Lamborghini Revuelto','McLaren 720S','Porsche 911 GT3 RS',
+  'Land Rover Defender','Mercedes-AMG GT','Mercedes-Benz G-Wagon'
+].every(n=>motor.includes(n)))
+check('Seven chassis configurations',((chassis.match(/\{wb:/g)||[]).length)>=7)
+check('Seven tyre geometry configurations',((ride.match(/\[\.\d+,\-?\d+\.\d+,\d+\.\d+\]/g)||[]).length)>=7)
+check('Seven brake thermal configurations',((thermals.match(/\{front:/g)||[]).length)>=7)
+check('STRADA gearbox, race and traffic systems retained',drive.includes('paddle(direction)')&&drive.includes('updateTraffic')&&drive.includes('scoreRace'))
+check('ZA save namespace active',main.includes('za-racing-save-v1'))
+check('ZA Racing title active',index.includes('Z.A Racing — Passo Sera'))
+const output=await readFile(resolve(dist,'index.html'),'utf8')
+check('Production HTML emitted',output.includes('Z.A Racing — Passo Sera'))
+const entries=await stat(dist)
+check('Production output directory exists',entries.isDirectory())
+for(const c of checks)console.log((c.ok?'PASS ':'FAIL ')+c.name)
+const failed=checks.filter(c=>!c.ok)
+console.log('STRADA migration validation: '+(checks.length-failed.length)+'/'+checks.length+' passed.')
+if(failed.length)process.exitCode=1
