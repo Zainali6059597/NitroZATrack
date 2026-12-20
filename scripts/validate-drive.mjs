@@ -138,7 +138,8 @@ const required = [
   ['vehicle switch material cleanup', 'disposeVehicleModel(carMesh)'],
   ['context loss event counter', 'renderDiagnostics.contextLossCount++'],
   ['context restoration renderer resize', 'renderDiagnostics.contextRestoredAt=performance.now()'],
-  ['render loop suspends on lost context', 'renderDiagnostics.contextLost||renderer.getContext().isContextLost()'],
+  ['render loop advances physics while render is suspended', 'const gl=renderer.getContext(),canRender=!document.hidden&&!renderDiagnostics.contextLost&&!gl.isContextLost()'],
+  ['initial renderer diagnostics snapshot', 'inspectRenderState(performance.now())'],
   ['GPU geometry and texture counters', 'gpuGeometries:renderer.info.memory.geometries,gpuTextures:renderer.info.memory.textures'],
   ['compact tree canopy instance indexing', 'let canopyDarkCount=0,canopyLightCount=0'],
   ['tree canopy instance counts match populated slots', 'treeCanopyA.count=canopyDarkCount;treeCanopyAAlt.count=canopyLightCount']
