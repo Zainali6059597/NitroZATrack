@@ -196,7 +196,22 @@ await edit('src/scatter-worker.js',s=>{
   s=once(s,/  \}else\{\n    const data=roadData\(index\*CHUNK\)\n    const buffers=\[\]\n    for\(const \{packet\} of data\)for\(const value of Object\.values\(packet\)\)\{\n      if\(ArrayBuffer\.isView\(value\)\)buffers\.push\(value\.buffer\)\n    \}\n    self\.postMessage\(\{kind,index,data\},buffers\)\n  \}/,'  }','worker road-data branch')
   return s
 },'vegetation and soil worker only')
-await edit('src/landscape.js',s=>once(s,/      const job=this\.next\.shift\(\)\n      if\(this\[job\.kind\]\.has\(job\.index\)\)continue/,
-  "      const job=this.next.shift()\n      if(job.kind==='road'||this[job.kind].has(job.index))continue",
-  'road generation remains on the existing main-thread path'),'main-thread road fallback')
+await edit('src/landscape.js',s=>{
+  s=once(s,/  ahead=13\\n/,`  ahead=13
+  roadScheduled=new Set()
+  scheduleRoad(index){
+    if(this.road.has(index)||this.roadScheduled.has(index))return
+    this.roadScheduled.add(index)
+    const run=()=>{
+      this.roadScheduled.delete(index)
+      if(!this.road.has(index)&&this.contains('road',index))this.road.set(index,roadData(index*CHUNK))
+    }
+    if(typeof requestIdleCallback==='function')requestIdleCallback(run,{timeout:1200})
+    else setTimeout(run,40)
+  }
+`,'idle road prewarm scheduler')
+  return once(s,/      const job=this\\.next\\.shift\\(\\)\\n      if\\(this\\[job\\.kind\\]\\.has\\(job\\.index\\)\\)continue/,
+    "      const job=this.next.shift()\\n      if(this[job.kind].has(job.index))continue\\n      if(job.kind==='road'){this.scheduleRoad(job.index);continue}",
+    'schedule road jobs during idle time')
+},'idle-scheduled road prewarm with demand fallback')
 console.log('STRADA adaptation applied: seven garage profiles, expanded chassis/tyre/brake data, ZA branding, save namespace and a focused vegetation/soil worker.')
