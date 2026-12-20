@@ -3,6 +3,7 @@ import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js'
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js'
 import { screenScale as stradaScreenScale } from './strada-fidelity.js'
 import { StradaCompatibilityAdapter } from './strada-compat.js'
+import { splitInstancedMeshByZ, updateChunkVisibility } from './strada-streaming.js'
 
 const CARS = [
   {name:'911 CARRERA S',brand:'PORSCHE',model:'CARRERA S',class:'SPORTS COUPE',power:443,top:308,accel:12.8,mass:1.0,grip:1.08,wheelbase:2.45,stance:1.92,ride:0.04,steer:1.04,stability:1.12,brake:1.02,offroad:0.92,spring:1.02,damping:1.08,roll:1.0,steerRate:5.5,color:0xcbd2db,asset:'./assets/cars/rear-engine-sports-coupe.glb'},
@@ -191,6 +192,16 @@ for(const mesh of [postPoles,postReflectors,postCaps]){mesh.instanceMatrix.setUs
 for(let i=0;i<100;i++){const side=i%2?1:-1,z=-24-i*17;roadside.push({index:i,side,z})}
 function updateRoadsideInstances(roadOffset=0){for(const p of roadside){const localZ=p.z-roadOffset,x=roadCenterX(localZ)+p.side*9.5,y=roadHeight(localZ);roadsideDummy.position.set(x,y+.6,p.z);roadsideDummy.rotation.set(0,0,0);roadsideDummy.scale.set(1,1,1);roadsideDummy.updateMatrix();postPoles.setMatrixAt(p.index,roadsideDummy.matrix);roadsideDummy.position.y=y+.91;roadsideDummy.updateMatrix();postReflectors.setMatrixAt(p.index,roadsideDummy.matrix);roadsideDummy.position.y=y+1.15;roadsideDummy.updateMatrix();postCaps.setMatrixAt(p.index,roadsideDummy.matrix)}for(const mesh of [postPoles,postReflectors,postCaps])mesh.instanceMatrix.needsUpdate=true}
 updateRoadsideInstances(0)
+// Stream static scenery in 225m cells; retain the continuous road and live roadside batches.
+const staticStreamMeshes=[...mountainMeshes,snowCaps,treeTrunks,treeCanopyA,treeCanopyAAlt,treeCanopyB,treeCanopyC,rocks,terrainDetails]
+const staticStreamChunks=staticStreamMeshes.flatMap(mesh=>splitInstancedMeshByZ(mesh,THREE,{trackLength:1800,chunkLength:225}))
+const streamDiagnostics={totalChunks:staticStreamChunks.length,visibleChunks:staticStreamChunks.length,culledChunks:0,lastRoadOffset:0}
+function updateEnvironmentStreaming(roadOffset){
+ const result=updateChunkVisibility(staticStreamChunks,roadOffset,{trackLength:1800,viewDistance:480})
+ Object.assign(streamDiagnostics,{visibleChunks:result.visible,culledChunks:result.culled,lastRoadOffset:+roadOffset.toFixed(2)})
+ if(typeof window!=='undefined')window.__ZA_STREAMING_DIAGNOSTICS__={...streamDiagnostics}
+}
+updateEnvironmentStreaming(0)
 const modelLoader=new GLTFLoader()
 const modelCache=new Map()
 const wheelAuditRegistry=new Map()
@@ -242,7 +253,8 @@ renderStageButton.addEventListener('click',()=>{runProgressiveRenderTest().catch
 let wheelAuditRunId=0,auditRunning=false,testThrottleUntil=0
 const throttleTest={active:false,samples:0,startSpeed:0,peakSpeed:0,startDistance:0,startSampleCount:0,minTravel:0,maxTravel:0,stateChanges:0,lastStates:''}
 const throttleButton=document.getElementById('za-throttle-test'),throttleOutput=document.getElementById('za-throttle-result')
-function disposeVehicleModel(model){if(!model)return;const materials=new Set(),geometries=new Set();model.traverse(node=>{if(!node.isMesh)return;if(node.geometry)geometries.add(node.geometry);if(node.material)for(const material of (Array.isArray(node.material)?node.material:[node.material]))materials.add(material)});geometries.forEach(geometry=>geometry.dispose());materials.forEach(material=>material.dispose())}
+const disposedVehicleModels=new WeakSet()
+function disposeVehicleModel(model){if(!model||disposedVehicleModels.has(model))return;disposedVehicleModels.add(model);const materials=new Set(),geometries=new Set();model.traverse(node=>{if(!node.isMesh)return;if(node.geometry)geometries.add(node.geometry);if(node.material)for(const material of (Array.isArray(node.material)?node.material:[node.material]))materials.add(material)});geometries.forEach(geometry=>geometry.dispose());materials.forEach(material=>material.dispose())}
 function wheelAuditSnapshot(){const models=CARS.map(spec=>{const record=wheelAuditRegistry.get(spec.name);return record?{name:spec.name,...record}:{name:spec.name,asset:spec.asset,status:'not-run',valid:false,error:null,found:[],missing:['FL','FR','RL','RR'],wheels:[]}});const completedAssets=models.filter(m=>m.status==='success'||m.status==='failed').length,successfulAssets=models.filter(m=>m.status==='success').length,failedAssets=models.filter(m=>m.status==='failed').length;return {schema:'za-racing-wheel-audit/v2',generatedAt:new Date().toISOString(),runId:wheelAuditRunId,expectedAssets:CARS.length,completedAssets,successfulAssets,failedAssets,complete:completedAssets===CARS.length,models}}
 function renderWheelAudit(){const snapshot=wheelAuditSnapshot();auditExport.disabled=auditRunning||!snapshot.complete;auditOutput.textContent=snapshot.models.map(r=>{const status=r.status||'not-run',layout=r.measuredWheelLayout,mesh=r.meshOptimization,meshText=mesh?' · TOTAL '+mesh.sourceTotalMeshCount+' → '+mesh.retainedMeshCount+' · STATIC '+mesh.sourceStaticMeshCount+' · REMOVED '+mesh.removedStaticMeshCount+' · BATCHES '+mesh.mergedStaticMeshCount:'',alignmentText=layout?' · ALIGN '+(layout.alignmentValid?'PASS':'CHECK')+' · track Δ '+layout.trackWidthSpread+' · wheelbase Δ '+layout.wheelbaseSpread+' · axle offset '+layout.axleCenterOffset+' · pivot Δ max '+layout.maxAlignmentCorrection:'';return r.name+' · '+status.toUpperCase()+(r.valid?' · RIG PASS':' · RIG CHECK')+meshText+alignmentText+(r.error?' · '+r.error:'')+(r.found?.length?' · '+r.found.join(','):'')+' · missing: '+((r.missing||[]).join(',')||'none')+(r.wheels?.length?'\\n'+r.wheels.map(w=>w.corner+' '+w.node+' axis '+w.axis+' ['+w.spinAxis.join(',')+'] r='+w.radius+' pos='+w.x+','+w.y+','+w.z+' '+w.method).join('\\n'):'')}).join('\\n\\n')}
 function exportWheelAudit(){const snapshot=wheelAuditSnapshot();if(auditRunning||!snapshot.complete){auditOutput.textContent='Audit incomplete: '+snapshot.completedAssets+'/'+snapshot.expectedAssets+' attempted.';return}const blob=new Blob([JSON.stringify(snapshot,null,2)],{type:'application/json'}),url=URL.createObjectURL(blob),link=document.createElement('a');link.href=url;link.download='za-racing-wheel-audit-'+new Date().toISOString().replace(/[:.]/g,'-')+'.json';document.body.append(link);link.click();link.remove();setTimeout(()=>URL.revokeObjectURL(url),1000)}
@@ -653,6 +665,7 @@ function update(dt){
  roadGroup.position.z=roadOffset
  sceneryGroup.position.z=roadOffset
  terrainDetailGroup.position.z=roadOffset
+ updateEnvironmentStreaming(roadOffset)
  ground.position.z=roadOffset-820
  carAnchor.position.x=roadCenterX(trackZ)+positionX
  carAnchor.position.y=roadHeight(trackZ)
