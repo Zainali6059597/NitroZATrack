@@ -93,8 +93,8 @@ await edit('src/motor.js',s=>{
   return s
 },'vehicle body mapping')
 await edit('src/main.js',s=>{
-  s=once(s,/import \\{Renderer\\} from '\\.\\/renderer\\.js'\\n/,'','defer renderer module')
-  return once(s,'  async prepare(){',\"  async prepare(){\\n    const {Renderer}=await import('./renderer.js')\",'load renderer on prepare')
+  s=once(s,"import {Renderer} from './renderer.js'\n",'','defer renderer module')
+  return once(s,'  async prepare(){',"  async prepare(){\n    const {Renderer}=await import('./renderer.js')",'load renderer on prepare')
 },'dynamic renderer chunk')
 await edit('src/renderer.js',s=>once(s,/new Motor\(this\.trafficData\[id\],/,'new Motor(this.trafficData[id%this.trafficData.length],','seven-car reflector fallback'),'seven-car reflector fallback')
 await edit('src/chassis.js',s=>{
