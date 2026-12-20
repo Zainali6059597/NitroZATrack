@@ -30,8 +30,46 @@ const cars=`export const lineup = [
   {name:'Mercedes-AMG GT', year:'2025', type:'Twin-turbo V8', power:577, weight:1690, speed:315, grip:1.10, edge:1.01, tint:5},
   {name:'Mercedes-Benz G-Wagon', year:'2025', type:'Twin-turbo V8', power:577, weight:2485, speed:220, grip:.90, edge:.86, tint:6},
 ]`
-await edit('src/motor.js',s=>once(s,/export const lineup = \[[\s\S]*?\n\]/,cars,'seven-car garage'),'seven-car garage')
+await edit('src/motor.js',s=>once(s,/export const lineup = \[[\s\S]*?\n\]/,cars,'seven-car lineup'),'seven-car lineup')
 await edit('src/motor.js',s=>{
-  s=once(s,/const res=await binary\('\.\/models\/'\+id\+\(lite\?' -lite':' '\)\+'\.car'\)/,m=>m,'noop')
+  s=once(s,/const res=await binary\('\.\/models\/'\+id\+\(lite\?' -lite':' '\)\+'\.car'\)/,
+    "const modelId=lite?id:([0,1,2,0,4,1,5][id]??id)\n  const res=await binary('./models/'+modelId+(lite?'-lite':'')+'.car')",'vehicle asset selection')
+  s=once(s,/const label=localVehicles\[id-3\]\?\?lineup\[id\]\?\.name/,
+    "const label=lite&&id>=3?localVehicles[id-3]:lineup[id]?.name??localVehicles[id-3]",'vehicle labels')
+  s=once(s,/return prepareCalipers\(\{id:id%3,variant,label,lite,offset,radius,frontRadius,rear,front,tail,body:group\(\),wheel:group\(\)\}\)/,
+    "return prepareCalipers({id:id%3,variant,label,lite,offset,radius,frontRadius,rear,front,tail,body:group(),wheel:group()})",'model profile mapping')
   return s
-},'noop')
+},'vehicle body mapping')
+await edit('src/chassis.js',s=>{
+  const addition=`,
+  {wb:2.46,radius:.352,front:.421,height:.465,inertia:1.50,drive:.34,nose:2.20,tail:2.20,redline:9000,gears:[70,110,154,198,240,281,320],corner:12.1,aero:.00017,delivery:.085,spring:1.02,brakes:.62,lock:.47,boost:1.02},
+  {wb:2.95,radius:.390,front:.49,height:.68,inertia:2.10,drive:.50,nose:2.34,tail:2.48,redline:5700,gears:[42,68,98,132,169,205,230],corner:8.8,aero:.00005,delivery:.16,spring:.80,brakes:.68,lock:.55,boost:1.20},
+  {wb:2.70,radius:.364,front:.438,height:.45,inertia:1.72,drive:.20,nose:2.30,tail:2.36,redline:7200,gears:[75,118,163,209,255,298,335],corner:11.4,aero:.00016,delivery:.08,spring:1.08,brakes:.62,lock:.46,boost:1.04},
+  {wb:2.95,radius:.390,front:.51,height:.68,inertia:2.15,drive:.50,nose:2.34,tail:2.48,redline:5700,gears:[42,68,98,132,169,205,230],corner:8.7,aero:.00005,delivery:.16,spring:.80,brakes:.68,lock:.55,boost:1.20}`
+  return appendToArray(s,'export const setup=[',addition)
+},'seven chassis profiles')
+await edit('src/chassis.js',s=>once(s,/\[\.151,\.092,\.243\]\[s\.carId\]/,'[.151,.092,.243][s.carId%3]','shift timing index'),'shift timing index')
+await edit('src/ride.js',s=>{
+  s=once(s,/const skimStart=\[33,30\.5,34\]/,'const skimStart=[33,30.5,34,33,39,32,40]','tyre aquaplaning thresholds')
+  const addition=`,
+  [.842,-1.202,1.338], [.823,-1.177,1.313], [.885,-1.317,1.453], [.823,-1.177,1.313]`
+  return appendToArray(s,'const patches=[',addition)
+},'seven suspension and tyre geometry profiles')
+await edit('src/thermals.js',s=>{
+  const addition=`,
+  {front:4650,rear:4070,skin:.148,link:237,duct:1,area:.082,soft:433,hot:698,loss:.49},
+  {front:3220,rear:2900,skin:.132,link:172,duct:.81,area:.061,soft:395,hot:623,loss:.533},
+  {front:5090,rear:4550,skin:.167,link:316,duct:1.26,area:.091,soft:527,hot:799,loss:.43},
+  {front:3220,rear:2900,skin:.132,link:172,duct:.81,area:.061,soft:395,hot:623,loss:.533}`
+  return appendToArray(s,'export const brakeSets=[',addition)
+},'seven brake thermal profiles')
+await edit('src/livery.js',s=>once(s,/export const raceNumbers=\[[^\]]+\]/,"export const raceNumbers=['24','68','82','11','04','63','G63']",'seven livery numbers'),'seven livery numbers')
+await edit('src/sonic-power.js',s=>once(s,/const car=this\.car=this\.cars\[id\]\|\|this\.cars\[0\]/,'const car=this.car=this.cars[id]||this.cars[id%3]||this.cars[0]','engine profile fallback'),'engine profile fallback')
+await edit('src/duo.js',s=>once(s,/\(a\.state\.carId\+step\+3\)%3/,'(a.state.carId+step+lineup.length)%lineup.length','private-drive car cycle'),'private-drive car cycle')
+await edit('src/main.js',s=>once(s,/const saveKey='strada-passo-sera-1'/,"const saveKey='za-racing-save-v1'",'ZA save namespace'),'ZA save namespace')
+await edit('index.html',s=>{
+  s=once(s,/<title>STRADA — Passo Sera<\/title>/,'<title>Z.A Racing — Passo Sera</title>','page title')
+  s=once(s,/<div class="brand"><svg[\s\S]*?<\/svg><\/div>/,'<div class="brand zaBrand">Z.A <b>RACING</b></div>','brand mark')
+  return s
+},'ZA branding')
+console.log('STRADA adaptation applied: seven garage profiles, expanded chassis/tyre/brake data, ZA branding and save namespace.')
