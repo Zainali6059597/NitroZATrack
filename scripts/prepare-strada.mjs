@@ -123,8 +123,17 @@ await edit('src/motor.js',s=>{
 },'vehicle body mapping')
 await edit('src/main.js',s=>{
   s=once(s,"import {Renderer} from './renderer.js'\n",'','defer renderer module')
-  return once(s,'  async prepare(){',"  async prepare(){\n    const {Renderer}=await import('./renderer.js')",'load renderer on prepare')
-},'dynamic renderer chunk')
+  s=once(s,"import {Menu} from './menu.js'\n",'','defer menu module')
+  return once(s,"import {Duo} from './duo.js'\n",'','defer private-drive module')
+},'defer renderer and UI modules')
+await edit('src/main.js',s=>{
+  s=once(s,'    this.menu=new Menu(this)\n','', 'defer menu construction')
+  s=once(s,'    this.duo=new Duo(this,staging)\n','', 'defer private-drive construction')
+  s=once(s,'if(!this.menu.page)this.hud.toast','if(!this.menu?.page)this.hud.toast','guard menu during lazy startup')
+  return once(s,"    const report=loaderProgress(loader,document.getElementById('loadMessage'),!!window.__stradaFiles)\n",
+    "    const [{Renderer},{Menu},{Duo}]=await Promise.all([\n      import('./renderer.js'),import('./menu.js'),import('./duo.js')\n    ])\n    this.menu=new Menu(this)\n    this.duo=new Duo(this,staging)\n    const report=loaderProgress(loader,document.getElementById('loadMessage'),!!window.__stradaFiles)\n",
+    'lazy renderer and interface modules')
+},'lazy renderer, menu and private-drive modules')
 await edit('src/renderer.js',s=>once(s,/new Motor\(this\.trafficData\[id\],/,'new Motor(this.trafficData[id%this.trafficData.length],','seven-car reflector fallback'),'seven-car reflector fallback')
 await edit('src/chassis.js',s=>{
   const addition=[
