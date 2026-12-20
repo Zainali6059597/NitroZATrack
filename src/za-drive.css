@@ -20,3 +20,26 @@
 
 /* Refined cockpit-style HUD and showroom finish */
 #drive-vignette{background:radial-gradient(ellipse at 50% 48%,transparent 34%,#02050a55 100%),linear-gradient(90deg,#05080ca8,transparent 62%),linear-gradient(0deg,#05080c88,transparent 35%)}.car-card{box-shadow:0 8px 22px #0003}.paint-chip{transition:transform .16s,outline-color .16s}.paint-chip:hover{transform:scale(1.12)}.hud-model{padding:8px 11px;background:#080d16a6;border-left:2px solid #e94a58;backdrop-filter:blur(8px)}.hud-mode{padding:8px 11px;background:#080d16a6;backdrop-filter:blur(8px)}
+
+/* BUILD 35: keep the live showroom car clear of the vehicle selector. */
+#garage-screen{
+  align-items:flex-start;
+  background:linear-gradient(90deg,rgba(7,10,16,.97) 0%,rgba(7,10,16,.91) 42%,rgba(7,10,16,.38) 68%,rgba(7,10,16,.08) 100%);
+}
+.garage-heading,.car-list,.paint-panel,.garage-bottom{width:min(54vw,760px);max-width:760px}
+.car-list{grid-template-columns:repeat(2,minmax(0,1fr));gap:12px;margin:22px 0 14px}
+.car-card{height:82px;grid-template-columns:24px 42px minmax(0,1fr) 12px;gap:8px;padding:9px;background:rgba(12,18,27,.88)}
+.car-info b{font-size:10px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.car-info small{font-size:7px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.garage-bottom{margin-top:auto}
+#drive-world{z-index:0}
+@media(max-width:760px){
+ #garage-screen{padding:88px 16px 18px;background:linear-gradient(90deg,rgba(7,10,16,.96),rgba(7,10,16,.82) 62%,rgba(7,10,16,.28))}
+ .garage-heading,.car-list,.paint-panel,.garage-bottom{width:100%;max-width:none}
+ .car-list{grid-template-columns:repeat(2,minmax(0,1fr));gap:7px;margin:16px 0 10px}
+ .car-card{height:72px;grid-template-columns:17px 30px minmax(0,1fr) 9px;gap:5px;padding:6px}
+ .car-swatch{width:27px;height:19px}
+ .car-info b{font-size:8px;letter-spacing:.3px}
+ .car-info small{font-size:6px;letter-spacing:0}
+ .garage-bottom{font-size:7px;letter-spacing:1px}
+}
