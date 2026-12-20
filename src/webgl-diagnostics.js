@@ -9,8 +9,8 @@ function complete(overall){
  report.completed=true;report.completedAt=new Date().toISOString();report.overall=!!overall;
  status('summary-status',report.overall);show('summary-result',report);window.__ZA_WEBGL_DIAGNOSTIC__=report;
 }
-function rawProbe(){
- const c=document.createElement('canvas');c.width=c.height=16;let gl=null,ok=false;
+async function rawProbe(){
+ const c=document.createElement('canvas');c.width=c.height=16;let gl=null,ok=false,contextReleased=false;
  try{
   gl=c.getContext('webgl2',{alpha:false,antialias:false,depth:true,stencil:false,preserveDrawingBuffer:true,powerPreference:'default'});
   if(!gl)throw Error('webgl2 context returned null');
@@ -19,12 +19,22 @@ function rawProbe(){
   gl.viewport(0,0,16,16);gl.clearColor(.2,.4,.6,1);gl.clear(gl.COLOR_BUFFER_BIT|gl.DEPTH_BUFFER_BIT);
   const pixel=new Uint8Array(4);gl.readPixels(0,0,1,1,gl.RGBA,gl.UNSIGNED_BYTE,pixel);
   const error=gl.getError();ok=pixel[0]>=48&&pixel[0]<=55&&pixel[1]>=99&&pixel[1]<=107&&pixel[2]>=150&&pixel[2]<=158&&error===gl.NO_ERROR;
-  report.rawWebGL2={ok,version:gl.getParameter(gl.VERSION),shadingLanguage:gl.getParameter(gl.SHADING_LANGUAGE_VERSION),vendor:gl.getParameter(gl.VENDOR),renderer:report.gpu,maxTextureSize:gl.getParameter(gl.MAX_TEXTURE_SIZE),pixel:[...pixel],glError:error,contextLost:gl.isContextLost()};
- }catch(e){report.errors.push('raw: '+e.message);report.rawWebGL2={ok:false,error:e.message}}
- finally{
-  if(gl){const lose=gl.getExtension('WEBGL_lose_context');if(lose)lose.loseContext()}
-  c.width=1;c.height=1;c.remove?.();
- }
+  report.rawWebGL2={ok,version:gl.getParameter(gl.VERSION),shadingLanguage:gl.getParameter(gl.SHADING_LANGUAGE_VERSION),vendor:gl.getParameter(gl.VENDOR),renderer:report.gpu,maxTextureSize:gl.getParameter(gl.MAX_TEXTURE_SIZE),pixel:[...pixel],glError:error,contextLost:false,contextReleased:false};
+  const lose=gl.getExtension('WEBGL_lose_context');
+  if(!lose)throw Error('WEBGL_lose_context extension unavailable; cannot safely release probe before Three.js stage');
+  contextReleased=await new Promise(resolve=>{
+   let settled=false;
+   const done=value=>{if(settled)return;settled=true;resolve(value)};
+   c.addEventListener('webglcontextlost',()=>done(true),{once:true});
+   lose.loseContext();
+   setTimeout(()=>done(false),1500);
+  });
+  report.rawWebGL2.contextLost=gl.isContextLost();
+  report.rawWebGL2.contextReleased=contextReleased&&gl.isContextLost();
+  ok=ok&&report.rawWebGL2.contextReleased;
+  if(!report.rawWebGL2.contextReleased)throw Error('Temporary WebGL context did not confirm release before Three.js stage');
+ }catch(e){report.errors.push('raw: '+e.message);report.rawWebGL2={...(report.rawWebGL2||{}),ok:false,error:e.message,contextReleased};ok=false}
+ finally{c.width=1;c.height=1;c.remove?.()}
  status('raw-status',ok);show('raw-result',report.rawWebGL2);return ok;
 }
 async function threeStages(){
@@ -66,6 +76,6 @@ async function threeStages(){
   raf=requestAnimationFrame(draw);
  }catch(e){report.errors.push('three: '+e.message);status('empty-status',false);show('empty-result',{ok:false,error:e.message});finish(false,e.message)}
 }
-const rawOk=rawProbe();
+const rawOk=await rawProbe();
 if(rawOk)await threeStages();
 else{status('empty-status',false);status('cube-status',false);report.overall=false;complete(false)}
