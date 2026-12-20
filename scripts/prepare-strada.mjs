@@ -9,7 +9,7 @@ async function edit(file,fn,label){
   await writeFile(p,after)
 }
 function once(source,pattern,replacement,label){
-  const matches=source.match(pattern)
+  const matches=typeof pattern==='string'?(source.includes(pattern)?[pattern]:null):source.match(pattern)
   if(!matches||matches.length!==1)throw new Error('Expected one STRADA anchor for '+label+', found '+(matches?.length||0))
   return source.replace(pattern,replacement)
 }
