@@ -41,6 +41,7 @@ await edit('src/motor.js',s=>{
     "return prepareCalipers({id:id%3,variant,label,lite,offset,radius,frontRadius,rear,front,tail,body:group(),wheel:group()})",'model profile mapping')
   return s
 },'vehicle body mapping')
+await edit('src/renderer.js',s=>once(s,/new Motor\(this\.trafficData\[id\],/,'new Motor(this.trafficData[id%this.trafficData.length],','seven-car reflector fallback'),'seven-car reflector fallback')
 await edit('src/chassis.js',s=>{
   const addition=`,
   {wb:2.46,radius:.352,front:.421,height:.465,inertia:1.50,drive:.34,nose:2.20,tail:2.20,redline:9000,gears:[70,110,154,198,240,281,320],corner:12.1,aero:.00017,delivery:.085,spring:1.02,brakes:.62,lock:.47,boost:1.02},
