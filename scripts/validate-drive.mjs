@@ -251,4 +251,24 @@ const auditReliabilityChecks=[
 ]
 const auditMissing=auditReliabilityChecks.filter(([,token])=>!source.includes(token)).map(([label])=>label)
 if(auditMissing.length){console.error('ZA Racing audit reliability validation FAILED:');for(const item of auditMissing)console.error(' - '+item);process.exit(1)}
+const diagnosticSource = fs.readFileSync(new URL('../src/webgl-diagnostics.js', import.meta.url), 'utf8')
+const diagnosticHtml = fs.readFileSync(new URL('../webgl-diagnostics.html', import.meta.url), 'utf8')
+const diagnosticCss = fs.readFileSync(new URL('../src/webgl-diagnostics.css', import.meta.url), 'utf8')
+const diagnosticChecks = [
+  ['isolated Build 43 diagnostic page', 'BUILD 43 · ISOLATED GPU LAB'],
+  ['raw WebGL2 context creation', "getContext('webgl2'"],
+  ['raw WebGL clear and readback', 'gl.readPixels(0,0,1,1,gl.RGBA,gl.UNSIGNED_BYTE,pixel)'],
+  ['raw WebGL error and context checks', 'gl.isContextLost()'],
+  ['Three.js imported independently', "import * as THREE from 'three'"],
+  ['empty Three.js scene stage', 'renderer.render(scene,camera)'],
+  ['single cube stage', 'new THREE.BoxGeometry(1,1,1)'],
+  ['sustained frame count', 'report.frameCount=frames'],
+  ['GPU identity report', 'UNMASKED_RENDERER_WEBGL'],
+  ['context loss and restoration events', "event:'restored'"],
+  ['diagnostic result exposed to browser', 'window.__ZA_WEBGL_DIAGNOSTIC__=report']
+]
+const diagnosticMissing = diagnosticChecks.filter(([, token]) => !diagnosticSource.includes(token) && !diagnosticHtml.includes(token)).map(([label]) => label)
+if (!diagnosticHtml.includes('src="/src/webgl-diagnostics.js"')) diagnosticMissing.push('diagnostic page loads isolated test module')
+if (!diagnosticCss.includes('.viewport canvas')) diagnosticMissing.push('diagnostic canvas styling')
+if (diagnosticMissing.length) { console.error('Build 43 diagnostics validation FAILED:'); for (const item of diagnosticMissing) console.error(' - ' + item); process.exit(1) }
 console.log(`ZA Racing validation PASS: ${required.length} physics/rig checks, ${assets.length} vehicle profiles, ${auditReliabilityChecks.length} audit reliability checks.`)
