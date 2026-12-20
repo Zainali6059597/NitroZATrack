@@ -489,6 +489,9 @@ try{
   CARS.forEach((_,i)=>{if(Number.isInteger(saved[i])&&saved[i]>=0&&saved[i]<PAINTS.length)paintByCar.set(i,saved[i])})
 }catch{}
 const keys=new Set(),touch={left:false,right:false,gas:false,brake:false,boost:false}
+const defaultBinds={gas:'KeyW',brake:'KeyS',left:'KeyA',right:'KeyD',hand:'Space',boost:'ShiftLeft',gearUp:'KeyE',gearDown:'KeyQ',camera:'KeyC',reset:'KeyR',launch:'KeyL'}
+let keyBinds={...defaultBinds};try{const saved=JSON.parse(localStorage.getItem('za-racing-keybinds')||'null');if(saved&&typeof saved==='object')for(const k of Object.keys(defaultBinds))if(typeof saved[k]==='string')keyBinds[k]=saved[k]}catch{}
+let transmissionMode='MANUAL',currentGear=1,launchHold=0,launchActive=false,launchBoostUntil=0,shiftAudioUntil=0
 const inputDiagnostics={left:false,right:false,steer:0,positionX:0,speed:0}
 if(typeof window!=='undefined')window.__ZA_INPUT_DIAGNOSTICS__=inputDiagnostics
 let selectionToken=0
@@ -549,15 +552,19 @@ function startEngineAudio(){
 }
 function updateEngineAudio(){
   if(!audioContext||!engineOscA)return
-  const t=audioContext.currentTime,spec=CARS[selected],rpm=Math.min(1,Math.abs(speed)/spec.top)
+  const t=audioContext.currentTime,spec=CARS[selected],rawRpm=Math.min(1,Math.abs(speed)/spec.top),rpm=launchActive?Math.max(.62,Math.min(.88,.62+launchHold*.14)):rawRpm
+  const launchTone=launchActive?1.25:performance.now()<launchBoostUntil?1.12:1
+  const gearTone=transmissionMode==='MANUAL'?([0,1.25,1.08,.94,.82,.72,.64][currentGear]):1
   const gearRatio=speed<45?1.34:speed<85?1.12:speed<135?1:speed<190?.88:speed<245?.78:.7
   const throttle=controls().gas?1:0,load=THREE.MathUtils.clamp(rpm*gearRatio+throttle*.12,0,1.2)
   const base=spec.class.includes('SUPER')||spec.class.includes('SUPERCAR')?62:spec.class.includes('TRACK')?54:spec.class.includes('4X4')||spec.class.includes('SUV')?34:46
   const active=driving&&!paused
-  const engineHz=base+rpm*175*gearRatio+throttle*18
+  const engineHz=(base+rpm*175*gearRatio+throttle*18)*gearTone*launchTone
   engineOscA.frequency.setTargetAtTime(engineHz,t,.075)
-  engineOscB.frequency.setTargetAtTime(engineHz*1.51,t,.1)
-  engineGain.gain.setTargetAtTime(active?.016+load*.052:0,t,.12)
+  engineOscB.frequency.setTargetAtTime(engineHz*(spec.class.includes('SUPERCAR')||spec.class.includes('SUPER')?1.73:spec.class.includes('4X4')||spec.class.includes('SUV')?1.29:1.51),t,.1)
+  engineGain.gain.setTargetAtTime(active?(launchActive?.09:.016+load*.052):0,t,.12)
+  if(launchActive)engineFilter.frequency.setTargetAtTime(1450,t,.04)
+  else if(performance.now()<shiftAudioUntil)engineFilter.frequency.setTargetAtTime(1900,t,.025)
   windGain.gain.setTargetAtTime(active?rpm*.025:0,t,.2)
   const slip=Math.min(1,driftAmount)
   skidGain.gain.setTargetAtTime(active?slip*.055:0,t,.08)
@@ -571,8 +578,13 @@ $('back-garage').addEventListener('click',()=>{paused=false;driving=false;speed=
 function pause(){if(!driving)return;paused=!paused;$('pause-screen').classList.toggle('hidden',!paused);$('hud').classList.toggle('hidden',paused)}
 function toast(msg){$('toast').textContent=msg;$('toast').classList.add('show');setTimeout(()=>$('toast').classList.remove('show'),1900)}
 function reset(){speed=0;positionX=0;lateralVelocity=0;distance=0;trackTravel=0;offroad=false;offroadBlend=0;driftAmount=0;carAnchor.position.x=roadCenterX(0);carAnchor.position.y=roadHeight(0)+(CARS[selected].ride||0)+.015;carAnchor.rotation.set(0,0,0);roadGroup.position.z=0;sceneryGroup.position.z=0;terrainDetailGroup.position.z=0;ground.position.z=-820;$('surface-state').textContent='ASPHALT · HIGH GRIP';$('surface-state').classList.remove('offroad');$('distance').textContent='0.00 KM';toast('Vehicle reset')}
-document.addEventListener('keydown',e=>{if(['ArrowUp','ArrowDown','ArrowLeft','ArrowRight','Space'].includes(e.code))e.preventDefault();keys.add(e.code);if(e.code==='Escape')pause();if(e.code==='KeyC'){cameraMode=(cameraMode+1)%4;toast(['CHASE CAMERA','COCKPIT VIEW','CLOSE CHASE','FAR CHASE'][cameraMode])}if(e.code==='KeyR')reset()},true)
+document.addEventListener('keydown',e=>{if(['ArrowUp','ArrowDown','ArrowLeft','ArrowRight','Space'].includes(e.code))e.preventDefault();keys.add(e.code);if(e.code==='Escape')pause();if(e.code===keyBinds.camera){cameraMode=(cameraMode+1)%4;toast(['CHASE CAMERA','COCKPIT VIEW','CLOSE CHASE','FAR CHASE'][cameraMode])}if(e.code===keyBinds.reset)reset();if(e.code===keyBinds.launch)toast('HOLD BRAKE + GAS FOR LAUNCH CONTROL')},true)
 document.addEventListener('keyup',e=>keys.delete(e.code),true)
+const bindPanel=$('bind-panel');let bindingAction=null
+function renderBindings(){if(!bindPanel)return;bindPanel.innerHTML='<div class="bind-head"><b>DRIVING CONTROLS</b><button id="bind-close">CLOSE</button></div><p>Choose a control, then press a key.</p><div class="bind-grid">'+Object.entries(keyBinds).map(([action,code])=>'<button type="button" data-bind="'+action+'"><span>'+action.toUpperCase()+'</span><b>'+code.replace('Key','').replace('Arrow','')+'</b></button>').join('')+'</div><button id="bind-reset" class="bind-reset">RESET DEFAULTS</button><button id="transmission-toggle" class="bind-reset">TRANSMISSION: '+transmissionMode+'</button>';$('bind-close').onclick=()=>bindPanel.classList.add('hidden');$('bind-reset').onclick=()=>{keyBinds={...defaultBinds};saveBinds();renderBindings()};$('transmission-toggle').onclick=()=>{transmissionMode=transmissionMode==='MANUAL'?'AUTO':'MANUAL';currentGear=1;renderBindings()};bindPanel.querySelectorAll('[data-bind]').forEach(button=>button.onclick=()=>{bindingAction=button.dataset.bind;button.querySelector('b').textContent='PRESS KEY…'})}
+function saveBinds(){try{localStorage.setItem('za-racing-keybinds',JSON.stringify(keyBinds))}catch{}}
+$('hud-settings').addEventListener('click',()=>{renderBindings();bindPanel.classList.remove('hidden')})
+document.addEventListener('keydown',e=>{if(bindingAction){e.preventDefault();const conflict=Object.entries(keyBinds).find(([k,v])=>k!==bindingAction&&v===e.code);if(conflict){toast('KEY ALREADY USED · '+conflict[0].toUpperCase());return}keyBinds[bindingAction]=e.code;bindingAction=null;saveBinds();renderBindings()}},true)
 addEventListener('blur',()=>{keys.clear();Object.keys(touch).forEach(k=>touch[k]=false);testThrottleUntil=0})
 $('hud-camera').addEventListener('click',()=>{cameraMode=(cameraMode+1)%4;toast(['CHASE CAMERA','COCKPIT VIEW','CLOSE CHASE','FAR CHASE'][cameraMode])})
 $('hud-pause').addEventListener('click',pause)
@@ -580,18 +592,26 @@ $('hud-reset').addEventListener('click',reset)
 document.querySelectorAll('[data-control]').forEach(b=>{const k=b.dataset.control;const down=e=>{e.preventDefault();try{b.setPointerCapture(e.pointerId)}catch{}touch[k]=true},up=e=>{e.preventDefault();touch[k]=false};b.addEventListener('pointerdown',down);b.addEventListener('pointerup',up);b.addEventListener('pointercancel',up);b.addEventListener('lostpointercapture',up)})
 function controls(){
   let pad=null;try{pad=navigator.getGamepads?.().find(p=>p?.connected)}catch{}
-  return {gas:keys.has('KeyW')||keys.has('ArrowUp')||touch.gas||(pad?.buttons[7]?.value||0)||performance.now()<testThrottleUntil,brake:keys.has('KeyS')||keys.has('ArrowDown')||touch.brake||(pad?.buttons[6]?.value||0),left:keys.has('KeyA')||keys.has('ArrowLeft')||touch.left||(pad?.axes[0]||0)<-.15,right:keys.has('KeyD')||keys.has('ArrowRight')||touch.right||(pad?.axes[0]||0)>.15,hand:keys.has('Space')||(pad?.buttons[0]?.pressed||false),boost:keys.has('ShiftLeft')||keys.has('ShiftRight')||touch.boost||(pad?.buttons[1]?.pressed||false)}
+  const held=action=>keys.has(keyBinds[action]);
+  return {gas:held('gas')||keys.has('ArrowUp')||touch.gas||(pad?.buttons[7]?.value||0)||performance.now()<testThrottleUntil,brake:held('brake')||keys.has('ArrowDown')||touch.brake||(pad?.buttons[6]?.value||0),left:held('left')||keys.has('ArrowLeft')||touch.left||(pad?.axes[0]||0)<-.15,right:held('right')||keys.has('ArrowRight')||touch.right||(pad?.axes[0]||0)>.15,hand:held('hand')||(pad?.buttons[0]?.pressed||false),boost:held('boost')||touch.boost||(pad?.buttons[1]?.pressed||false),gearUp:held('gearUp'),gearDown:held('gearDown')}
 }
 function update(dt){
  if(!driving||paused){updateEngineAudio();return}
  const c=controls(),spec=CARS[selected],gas=!!c.gas,brake=!!c.brake
  const boosting=!!c.boost&&boostCharge>0&&gas
+ if(c.gearUp){if(!update._up){currentGear=Math.min(6,currentGear+1);shiftAudioUntil=performance.now()+180}update._up=true}else update._up=false
+ if(c.gearDown){if(!update._down){currentGear=Math.max(1,currentGear-1);shiftAudioUntil=performance.now()+180}update._down=true}else update._down=false
+ const launchReady=gas&&brake&&Math.abs(speed)<3
+ if(launchReady){launchHold=Math.min(1.8,launchHold+dt);launchActive=true;speed=0}else if(launchActive&&gas&&!brake){launchActive=false;launchBoostUntil=performance.now()+1400;launchHold=0;toast('LAUNCH CONTROL · RELEASE') }else if(!gas||!brake){launchActive=false;launchHold=0}
+ const launchBoost=performance.now()<launchBoostUntil
  if(boosting)boostCharge=Math.max(0,boostCharge-24*dt);else boostCharge=Math.min(100,boostCharge+9*dt)
- const boostPower=boosting?1.32:1
- const forwardForce=gas&&speed>=0?spec.accel*3.15*boostPower:0
+ const boostPower=(boosting?1.32:1)*(launchBoost?1.48:1)
+ const gearRatios=[0,3.05,2.18,1.62,1.25,.98,.78]
+ const gearFactor=transmissionMode==='MANUAL'?gearRatios[currentGear]:1
+ const forwardForce=gas&&speed>=0?spec.accel*3.15*boostPower*(transmissionMode==='MANUAL'?gearFactor/2.15:1):0
  const reverseForce=brake&&speed<=0?spec.accel*1.65:0
  const serviceBrake=brake&&speed>0?42*(spec.brake||1):gas&&speed<0?35*(spec.brake||1):0
- speed+=(forwardForce-reverseForce-Math.sign(speed)*(speed!==0?1.1+Math.abs(speed)*.022:0)-Math.sign(speed)*serviceBrake-(offroadBlend*Math.sign(speed)*(10+Math.abs(speed)*.11)))*dt
+ if(launchReady){speed=0}else speed+=(forwardForce-reverseForce-Math.sign(speed)*(speed!==0?1.1+Math.abs(speed)*.022:0)-Math.sign(speed)*serviceBrake-(offroadBlend*Math.sign(speed)*(10+Math.abs(speed)*.11)))*dt
  speed=THREE.MathUtils.clamp(speed,-28,offroadBlend>.5?Math.min(spec.top*.48,95):spec.top*(boosting?1.12:1))
  $('boost-fill').style.width=boostCharge+'%'
  $('boost-label').textContent=boosting?'BOOST ACTIVE':'BOOST'
@@ -695,7 +715,7 @@ function update(dt){
  roadside.forEach(p=>{p.z+=travelStep;if(p.z>20)p.z-=1800;if(p.z< -1800)p.z+=1800});updateRoadsideInstances(roadOffset)
  $('speed').textContent=String(Math.round(speed)).padStart(3,'0')
  $('distance').textContent=(distance/1000).toFixed(2)+' KM'
- $('gear').textContent=speed<-.5?'R':speed<1?'N':speed<45?'1':speed<85?'2':speed<135?'3':speed<190?'4':speed<245?'5':'6'
+ $('gear').textContent=transmissionMode==='MANUAL'?(speed<-.5?'R':launchActive?'LC':String(currentGear)):(speed<-.5?'R':speed<1?'N':speed<45?'1':speed<85?'2':speed<135?'3':speed<190?'4':speed<245?'5':'6')
  updateEngineAudio()
 }
 function cameraUpdate(dt){
