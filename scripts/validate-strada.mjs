@@ -19,7 +19,7 @@ check('STRADA world and route renderer retained',renderer.includes('new Landscap
 check('Meridian-style live traffic remains connected to the drive simulation',drive.includes("from './traffic.js'")&&drive.includes('updateTraffic(this,dt)')&&traffic.includes('export function updateTraffic(s,dt)'))
 check('Dynamic rain rendering remains connected to the world renderer',renderer.includes("import {Rainfall} from './weather.js'")&&renderer.includes('new Rainfall(this.scene,this.u)')&&weather.includes('export class Rainfall'))
 check('Weather-responsive lighting remains active',light.includes("import {climate} from './climate.js'")&&light.includes('climate(this.local,this.weather,d)')&&light.includes('this.weather=0'))
-check('Synthesized engine, traffic and rain audio remain wired',main.includes('new AudioDirector(this.prefs)')&&audio.includes("from './engine.js'")&&engine.includes("from './sonic-weather.js'")&&engine.includes("from './sonic-traffic.js''))
+check('Synthesized engine, traffic and rain audio remain wired',main.includes('new AudioDirector(this.prefs)')&&audio.includes(`from './engine.js'` )&&engine.includes(`from './sonic-weather.js'`)&&engine.includes(`from './sonic-traffic.js'`))
 check('Seven named ZA garage cars',[
   'Porsche 911 Carrera S','Lamborghini Revuelto','McLaren 720S','Porsche 911 GT3 RS',
   'Land Rover Defender','Mercedes-AMG GT','Mercedes-Benz G-Wagon'
