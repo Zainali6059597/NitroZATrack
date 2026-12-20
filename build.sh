@@ -3,13 +3,15 @@ set -euo pipefail
 ROOT="$(cd "$(dirname "$0")" && pwd)"
 cd "$ROOT"
 rm -rf "$ROOT/dist"
-# Standalone ZA Racing build: no Strada repository clone or runtime fetch.
+
+# Keep the original Z.A prototype build and its focused validation.
 test -s "$ROOT/src/strada-fidelity.js"
 test -s "$ROOT/STRADA-LICENSE.txt"
 node --check "$ROOT/src/za-drive.js"
 node --check "$ROOT/src/strada-compat.js"
 node --check "$ROOT/src/strada-streaming.js"
 node "$ROOT/scripts/validate-drive.mjs" "$ROOT/src/za-drive.js"
+
 CAR_DIR="$ROOT/public/assets/cars"
 mkdir -p "$CAR_DIR"
 curl -fL --retry 3 "https://models.vinish.dev/realistic-cars/rear-engine-sports-coupe.glb" -o "$CAR_DIR/rear-engine-sports-coupe.glb"
@@ -37,5 +39,28 @@ Included models: Rear-Engine Sports Coupe, Mid-Engine Supercar, Hypercar,
 Track Day Coupe, Boxy Off-Roader, Grand Tourer, Ranger 4x4.
 Original unbranded designs, not replicas of named manufacturers.
 EOF
+
+# Build the actual STRADA game from its pinned MIT-licensed upstream source.
+# Fetch only this exact revision so later upstream changes cannot silently alter ZA Racing.
+STRADA_COMMIT="49c6e860c5370dbeac152e8b1a59f57cb88c219a"
+STRADA_DIR="$(mktemp -d)"
+trap 'rm -rf "$STRADA_DIR"' EXIT
+git -C "$STRADA_DIR" init -q
+git -C "$STRADA_DIR" remote add origin https://github.com/Leonxlnx/Strada.git
+git -C "$STRADA_DIR" fetch --depth 1 origin "$STRADA_COMMIT"
+git -C "$STRADA_DIR" checkout --detach -q FETCH_HEAD
+test "$(git -C "$STRADA_DIR" rev-parse HEAD)" = "$STRADA_COMMIT"
+test -s "$STRADA_DIR/src/renderer.js"
+test -s "$STRADA_DIR/src/main.js"
+test -s "$STRADA_DIR/LICENSE"
+cp "$STRADA_DIR/LICENSE" "$ROOT/dist/STRADA-LICENSE.txt"
+
+# Build STRADA as the real playable game at /strada/; preserve the Z.A prototype
+# at /za-drive.html for comparison and development.
+(
+  cd "$STRADA_DIR"
+  npm ci --no-audit --no-fund
+  npm run build -- --outDir "$ROOT/dist/strada"
+)
 npx vite build --base=./
 cp "$ROOT/STRADA-LICENSE.txt" "$ROOT/dist/STRADA-LICENSE.txt"
