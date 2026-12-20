@@ -1,0 +1,41 @@
+name: Build 55 free browser verification
+on:
+  push:
+    branches: [main]
+    paths:
+      - 'scripts/verify-build55-browser.mjs'
+      - '.github/workflows/build55-browser.yml'
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  verify:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm ci
+      - run: npm run build
+      - run: npm install --no-save playwright
+      - run: npx playwright install --with-deps chromium
+      - run: mkdir -p artifacts
+      - run: npx vite preview --host 127.0.0.1 > /tmp/za-vite-preview.log 2>&1 &
+      - run: |
+          for i in $(seq 1 40); do
+            if curl -fsS http://127.0.0.1:4173/webgl-diagnostics.html >/dev/null; then exit 0; fi
+            sleep 1
+          done
+          cat /tmp/za-vite-preview.log
+          exit 1
+      - run: node scripts/verify-build55-browser.mjs
+      - if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: za-racing-build55-browser-evidence
+          path: artifacts/
+          if-no-files-found: warn
+          retention-days: 7
