@@ -139,18 +139,18 @@ await edit('src/chassis.js',s=>{
 await edit('src/chassis.js',s=>once(s,/\[\.151,\.092,\.243\]\[s\.carId\]/,'[.151,.092,.243][s.carId%3]','shift timing index'),'shift timing index')
 await edit('src/chassis.js',s=>{
   s=once(s,'function powertrain(s,cfg,dt){',
-    \`export function launchControlActive(s,back,speed){
+    `export function launchControlActive(s,back,speed){
   return !s.wrecked&&!back&&speed<1.5&&s.throttle>.55&&s.brake>.55
 }
 
 // Brake-hold launch logic is pure and separately validated.
-function powertrain(s,cfg,dt){\`,'launch-control predicate')
+function powertrain(s,cfg,dt){`,'launch-control predicate')
   s=once(s,'const throttle=back?(s.reverseHold>.39?s.brake:0):s.throttle',
-    \`const launch=launchControlActive(s,back,speed)
+    `const launch=launchControlActive(s,back,speed)
   s.launchControl=launch
-  const throttle=launch?0:back?(s.reverseHold>.39?s.brake:0):s.throttle\`,'brake-hold launch torque')
+  const throttle=launch?0:back?(s.reverseHold>.39?s.brake:0):s.throttle`,'brake-hold launch torque')
   s=once(s,'const clutch=max(idle,idle+throttle*(2230+hand*2290)-speed*119)',
-    \`const clutch=launch?max(idle,rev*.55):max(idle,idle+throttle*(2230+hand*2290)-speed*119)\`,'launch rpm hold')
+    `const clutch=launch?max(idle,rev*.55):max(idle,idle+throttle*(2230+hand*2290)-speed*119)`,'launch rpm hold')
   s=once(s,'reverseHold:0,','reverseHold:0,launchControl:false,','launch state initialization')
   return s
 },'launch control brake hold and release')
