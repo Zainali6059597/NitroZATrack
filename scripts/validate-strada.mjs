@@ -1,5 +1,6 @@
 import {readFile,stat,readdir} from 'node:fs/promises'
 import {resolve} from 'node:path'
+import {pathToFileURL} from 'node:url'
 
 const source=resolve(process.argv[2]||'.')
 const dist=resolve(process.argv[3]||'dist')
@@ -29,9 +30,21 @@ const modelAssetStatus=await Promise.all([0,1,2,3,4,5].map(async id=>{
 }))
 check('Six separate STRADA low-poly car model files exist',modelAssetStatus.every(Boolean))
 check('Seventh utility body has independent generated geometry',motorLoader.includes('function boxyUtilityBody()')&&motorLoader.includes('new T.BoxGeometry'))
+check('Seventh utility body includes glazing, roof rails and rear spare wheel',motorLoader.includes('new T.CylinderGeometry')&&motorLoader.includes('addCylinder(.355,.16,0,1.12,2.20,1)')&&motorLoader.includes('add(1.48,.34,.045,0,1.39,-.392,10)'))
 check('Seventh car reflector fallback',rendererSource.includes('this.trafficData[id%this.trafficData.length]'))
 check('STRADA gearbox, race and traffic systems retained',drive.includes('paddle(direction)')&&drive.includes('updateTraffic')&&drive.includes('scoreRace'))
-check('Brake-plus-throttle launch control holds RPM and releases drive torque',chassis.includes('s.launchControl=launch')&&chassis.includes('rev*.55')&&chassis.includes('const throttle=launch?0:')&&chassis.includes('s.brake>.55')&&chassis.includes('s.throttle>.55'))
+check('Brake-plus-throttle launch control holds RPM and releases drive torque',chassis.includes('s.launchControl=launch')&&chassis.includes('rev*.55')&&chassis.includes('const throttle=launch?0:')&&chassis.includes('launchControlActive(s,back,speed)'))
+const chassisModule=await import(pathToFileURL(resolve(source,'src/chassis.js')).href)
+const launch=chassisModule.launchControlActive
+const launchCases=[
+  [{wrecked:false,throttle:.8,brake:.8},false,.2,true],
+  [{wrecked:false,throttle:.8,brake:.54},false,.2,false],
+  [{wrecked:false,throttle:.54,brake:.8},false,.2,false],
+  [{wrecked:false,throttle:.8,brake:.8},false,1.5,false],
+  [{wrecked:false,throttle:.8,brake:.8},true,.2,false],
+  [{wrecked:true,throttle:.8,brake:.8},false,.2,false]
+]
+check('Launch-control predicate passes engage, release, speed, reverse and wreck cases',typeof launch==='function'&&launchCases.every(([state,back,speed,expected])=>launch(state,back,speed)===expected))
 check('STRADA renderer is dynamically loaded',main.includes('await import')&&main.includes('./renderer.js')&&!main.includes('import {Renderer}'))
 check('ZA save namespace active',main.includes('za-racing-save-v1'))
 check('ZA Racing title active',index.includes('Z.A Racing — Passo Sera'))
@@ -42,6 +55,7 @@ check('Production output directory exists',entries.isDirectory())
 const assetFiles=await readdir(resolve(dist,'assets'))
 check('Three.js extracted to a dedicated engine chunk',assetFiles.some(name=>name.startsWith('three-engine-')&&name.endsWith('.js')))
 check('Heavy renderer emitted as a separate lazy chunk',assetFiles.some(name=>name.startsWith('renderer-')&&name.endsWith('.js')))
+check('World, cockpit, effects and vehicle modules are split into dedicated chunks',['strada-world','strada-cockpit','strada-effects','strada-vehicles'].every(prefix=>assetFiles.some(name=>name.startsWith(prefix+'-')&&name.endsWith('.js'))))
 for(const c of checks)console.log((c.ok?'PASS ':'FAIL ')+c.name)
 const failed=checks.filter(c=>!c.ok)
 console.log('STRADA migration validation: '+(checks.length-failed.length)+'/'+checks.length+' passed.')
