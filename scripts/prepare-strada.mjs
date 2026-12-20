@@ -53,7 +53,9 @@ await edit('src/chassis.js',s=>{
 await edit('src/chassis.js',s=>once(s,/\[\.151,\.092,\.243\]\[s\.carId\]/,'[.151,.092,.243][s.carId%3]','shift timing index'),'shift timing index')
 await edit('src/chassis.js',s=>{
   s=once(s,/const clutch=max\\(idle,idle\\+throttle\\*\\(2230\\+hand\\*2290\\)-speed\\*119\\)/,
-    "const launch=!s.wrecked&&speed<1.5&&s.throttle>.55&&s.brake>.55\\n  s.launchControl=launch\\n  const clutch=launch?max(idle,rev*.52):max(idle,idle+throttle*(2230+hand*2290)-speed*119)",'brake-torque launch control')
+    `const launch=!s.wrecked&&speed<1.5&&s.throttle>.55&&s.brake>.55
+  s.launchControl=launch
+  const clutch=launch?max(idle,rev*.52):max(idle,idle+throttle*(2230+hand*2290)-speed*119)`,'brake-torque launch control')
   return s
 },'launch control')
 await edit('src/ride.js',s=>{
