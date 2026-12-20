@@ -20,7 +20,7 @@ const driveCanvas=$('drive-world')
 let rendererInitError=null
 let renderer
 try{renderer=new THREE.WebGLRenderer({canvas:driveCanvas,antialias:false,powerPreference:'low-power',failIfMajorPerformanceCaveat:false,stencil:false,depth:true,preserveDrawingBuffer:false})}catch(error){rendererInitError=String(error?.message||error);driveCanvas.dataset.zaRendererError=rendererInitError;console.error('ZA renderer initialization failed:',error);const failure=document.createElement('div');failure.id='za-render-fatal';failure.style.cssText='position:fixed;z-index:99999;inset:16px auto auto 16px;max-width:calc(100vw - 32px);padding:14px 16px;background:#260d12;color:#ffe6e8;border:1px solid #e34b5a;border-radius:8px;font:12px/1.5 ui-monospace,monospace';failure.textContent='ZA RACING · WEBGL INITIALIZATION FAILED · '+rendererInitError;document.body.append(failure);throw error}
-const renderPixelRatio=Math.min(devicePixelRatio,mobileRender?1:1.15,Math.sqrt(900000/(innerWidth*innerHeight)))
+const renderPixelRatio=Math.min(devicePixelRatio,mobileRender?.82:1,Math.sqrt(520000/(innerWidth*innerHeight)))
 renderer.setPixelRatio(Math.max(.65,renderPixelRatio))
 renderer.setSize(innerWidth,innerHeight,false)
 const renderDiagnostics={rendererReady:true,contextLost:false,contextLossCount:0,contextLostAt:null,contextRestoredAt:null,frameCount:0,lastRenderAt:0,lastRenderError:null,canvasWidth:0,canvasHeight:0,drawCalls:0,triangles:0,gpuGeometries:0,gpuTextures:0,visibleMeshes:0,totalMeshes:0,roadVisible:false,showroomVisible:true,vehicleLoaded:false,vehicleVisible:false,vehicleBounds:null,cameraPosition:null,cameraDirection:null,fps:0}
@@ -39,7 +39,7 @@ function inspectRenderState(now){
  if(typeof window!=='undefined')window.__ZA_RENDER_DIAGNOSTICS__=JSON.parse(JSON.stringify(renderDiagnostics))
 }
 driveCanvas.addEventListener('webglcontextlost',event=>{event.preventDefault();renderDiagnostics.contextLost=true;renderDiagnostics.contextLossCount++;renderDiagnostics.contextLostAt=performance.now();renderDiagnostics.lastRenderError='WebGL context lost'+(event.statusMessage?' · '+event.statusMessage:'');console.error('ZA Racing WebGL context lost; render loop suspended until restoration')})
-driveCanvas.addEventListener('webglcontextrestored',()=>{renderDiagnostics.contextLost=false;renderDiagnostics.contextRestoredAt=performance.now();renderDiagnostics.lastRenderError=null;renderer.setPixelRatio(Math.max(.65,Math.min(devicePixelRatio,mobileRender?1:1.15,Math.sqrt(900000/(innerWidth*innerHeight)))));renderer.setSize(innerWidth,innerHeight,false);last=performance.now();console.info('ZA Racing WebGL context restored; renderer resources will be rebuilt by Three.js')})
+driveCanvas.addEventListener('webglcontextrestored',()=>{renderDiagnostics.contextLost=false;renderDiagnostics.contextRestoredAt=performance.now();renderDiagnostics.lastRenderError=null;renderer.setPixelRatio(Math.max(.65,Math.min(devicePixelRatio,mobileRender?.82:1,Math.sqrt(520000/(innerWidth*innerHeight)))));renderer.setSize(innerWidth,innerHeight,false);last=performance.now();console.info('ZA Racing WebGL context restored; renderer resources will be rebuilt by Three.js')})
 renderer.shadowMap.enabled=false
 renderer.shadowMap.autoUpdate=false
 renderer.info.autoReset=true
@@ -47,7 +47,7 @@ renderer.outputColorSpace=THREE.SRGBColorSpace
 renderer.toneMapping=THREE.ACESFilmicToneMapping
 renderer.toneMappingExposure=1.08
 scene.add(new THREE.HemisphereLight(0xddeaff,0x34404a,2.0))
-const sun=new THREE.DirectionalLight(0xffe4c2,3.1);sun.position.set(-65,100,35);sun.castShadow=true;sun.shadow.mapSize.set(mobileRender?1024:2048,mobileRender?1024:2048);sun.shadow.camera.left=-95;sun.shadow.camera.right=95;sun.shadow.camera.top=90;sun.shadow.camera.bottom=-90;sun.shadow.camera.near=1;sun.shadow.camera.far=260;sun.shadow.bias=-.00025;sun.shadow.normalBias=.035;scene.add(sun)
+const sun=new THREE.DirectionalLight(0xffe4c2,2.55);sun.position.set(-65,100,35);sun.castShadow=false;scene.add(sun)
 const skyFill=new THREE.DirectionalLight(0x9cc9ef,.8);skyFill.position.set(55,35,-90);scene.add(skyFill)
 const roadFill=new THREE.DirectionalLight(0xffffff,.35);roadFill.position.set(0,18,30);scene.add(roadFill)
 scene.add(new THREE.HemisphereLight(0xb8d7f2,0x5c665d,.42))
@@ -341,6 +341,8 @@ try{
   CARS.forEach((_,i)=>{if(Number.isInteger(saved[i])&&saved[i]>=0&&saved[i]<PAINTS.length)paintByCar.set(i,saved[i])})
 }catch{}
 const keys=new Set(),touch={left:false,right:false,gas:false,brake:false,boost:false}
+const inputDiagnostics={left:false,right:false,steer:0,positionX:0,speed:0}
+if(typeof window!=='undefined')window.__ZA_INPUT_DIAGNOSTICS__=inputDiagnostics
 let selectionToken=0
 async function selectCar(index){
   selected=index;const token=++selectionToken,spec=CARS[index]
@@ -421,10 +423,10 @@ $('back-garage').addEventListener('click',()=>{paused=false;driving=false;speed=
 function pause(){if(!driving)return;paused=!paused;$('pause-screen').classList.toggle('hidden',!paused);$('hud').classList.toggle('hidden',paused)}
 function toast(msg){$('toast').textContent=msg;$('toast').classList.add('show');setTimeout(()=>$('toast').classList.remove('show'),1900)}
 function reset(){speed=0;positionX=0;lateralVelocity=0;distance=0;trackTravel=0;offroad=false;offroadBlend=0;driftAmount=0;carAnchor.position.x=roadCenterX(0);carAnchor.position.y=roadHeight(0)+(CARS[selected].ride||0);carAnchor.rotation.set(0,0,0);roadGroup.position.z=0;sceneryGroup.position.z=0;terrainDetailGroup.position.z=0;ground.position.z=-820;$('surface-state').textContent='ASPHALT · HIGH GRIP';$('surface-state').classList.remove('offroad');$('distance').textContent='0.00 KM';toast('Vehicle reset')}
-addEventListener('keydown',e=>{if(['ArrowUp','ArrowDown','ArrowLeft','ArrowRight','Space'].includes(e.code))e.preventDefault();keys.add(e.code);if(e.code==='Escape')pause();if(e.code==='KeyC'){cameraMode=(cameraMode+1)%3;toast(['CHASE CAMERA','HOOD CAMERA','FAR CHASE'][cameraMode])}if(e.code==='KeyR')reset()})
+addEventListener('keydown',e=>{if(['ArrowUp','ArrowDown','ArrowLeft','ArrowRight','Space'].includes(e.code))e.preventDefault();keys.add(e.code);if(e.code==='Escape')pause();if(e.code==='KeyC'){cameraMode=(cameraMode+1)%4;toast(['CHASE CAMERA','COCKPIT VIEW','CLOSE CHASE','FAR CHASE'][cameraMode])}if(e.code==='KeyR')reset()})
 addEventListener('keyup',e=>keys.delete(e.code))
 addEventListener('blur',()=>{keys.clear();Object.keys(touch).forEach(k=>touch[k]=false);testThrottleUntil=0})
-$('hud-camera').addEventListener('click',()=>{cameraMode=(cameraMode+1)%3;toast(['CHASE CAMERA','HOOD CAMERA','FAR CHASE'][cameraMode])})
+$('hud-camera').addEventListener('click',()=>{cameraMode=(cameraMode+1)%4;toast(['CHASE CAMERA','COCKPIT VIEW','CLOSE CHASE','FAR CHASE'][cameraMode])})
 $('hud-pause').addEventListener('click',pause)
 $('hud-reset').addEventListener('click',reset)
 document.querySelectorAll('[data-control]').forEach(b=>{const k=b.dataset.control;const down=e=>{e.preventDefault();try{b.setPointerCapture(e.pointerId)}catch{}touch[k]=true},up=e=>{e.preventDefault();touch[k]=false};b.addEventListener('pointerdown',down);b.addEventListener('pointerup',up);b.addEventListener('pointercancel',up);b.addEventListener('lostpointercapture',up)})
@@ -447,22 +449,23 @@ function update(dt){
  $('boost-label').textContent=boosting?'BOOST ACTIVE':'BOOST'
  const turn=(c.left?-1:0)+(c.right?1:0)
  steer=THREE.MathUtils.damp(steer,turn,turn?(spec.steerRate||5.5):3.1,dt)
+ inputDiagnostics.left=!!c.left;inputDiagnostics.right=!!c.right;inputDiagnostics.steer=+steer.toFixed(3);inputDiagnostics.positionX=+positionX.toFixed(3);inputDiagnostics.speed=+speed.toFixed(2)
  const speedFactor=.2+.8*Math.min(Math.abs(speed)/110,1)
  offroad=Math.abs(positionX)>5.95
- offroadBlend=THREE.MathUtils.damp(offroadBlend,THREE.MathUtils.clamp((Math.abs(positionX)-5.35)/1.35,0,1),4.8,dt)
+ offroadBlend=THREE.MathUtils.damp(offroadBlend,THREE.MathUtils.clamp((Math.abs(positionX)-5.05)/1.2,0,1),4.8,dt)
  offroad=offroadBlend>.52
  const surfaceGrip=THREE.MathUtils.lerp(1,.48*(spec.offroad||1),offroadBlend)
  const grip=spec.grip*surfaceGrip*(c.hand?.34:1)
  const highSpeedSteerScale=THREE.MathUtils.lerp(1,.72,THREE.MathUtils.clamp((Math.abs(speed)-95)/125,0,1))
- const steeringAuthority=THREE.MathUtils.clamp(Math.abs(speed)/42,.12,1.35)*(spec.steer||1)*highSpeedSteerScale
- lateralVelocity+=steer*steeringAuthority*(2.65/spec.mass)*Math.sign(speed||1)*dt
+ const steeringAuthority=THREE.MathUtils.lerp(.72,1.32,THREE.MathUtils.clamp(Math.abs(speed)/115,0,1))*(spec.steer||1)*highSpeedSteerScale
+ lateralVelocity+=steer*steeringAuthority*(5.1/spec.mass)*Math.sign(speed||1)*dt
  const tyreLoad=THREE.MathUtils.clamp(1-Math.abs(lateralVelocity)*.025-Math.max(0,Math.abs(speed)-150)*.00045,.58,1)
- lateralVelocity*=Math.exp(-(grip*tyreLoad*(2.15+Math.abs(speed)*.006)*(spec.stability||1)+Math.max(0,1-Math.abs(speed)/220))*dt)
+ lateralVelocity*=Math.exp(-(grip*tyreLoad*(1.25+Math.abs(speed)*.004)*(spec.stability||1)+Math.max(0,1-Math.abs(speed)/260)*.45)*dt)
  if(!turn)lateralVelocity*=Math.exp(-(2.2+grip)*dt)
  lateralVelocity=THREE.MathUtils.clamp(lateralVelocity,-Math.max(1.8,Math.abs(speed)*.055),Math.max(1.8,Math.abs(speed)*.055))
  positionX+=lateralVelocity*dt
  if(c.hand&&speed>25)speed=Math.max(0,speed-3.8*dt)
- const edgeDepth=Math.max(0,Math.abs(positionX)-6.1)
+ const edgeDepth=Math.max(0,Math.abs(positionX)-5.55)
  if(edgeDepth>0){
    const contact=THREE.MathUtils.clamp(edgeDepth/1.25,0,1),wallSide=Math.sign(positionX)
    const lateralImpact=Math.abs(lateralVelocity)*contact
@@ -471,8 +474,8 @@ function update(dt){
    speed-=Math.sign(speed||1)*(2.5+contact*12+lateralImpact*.22)*dt
    cameraImpact=Math.max(cameraImpact,contact*(.2+Math.min(.62,Math.abs(speed)/230)+Math.min(.22,lateralImpact*.025)))
  }
- if(Math.abs(positionX)>7.35){const wallSide=Math.sign(positionX),impactSpeed=Math.abs(lateralVelocity);positionX=wallSide*7.35;lateralVelocity=-wallSide*impactSpeed*.18;speed-=Math.sign(speed||1)*(18+impactSpeed*.45)*dt;cameraImpact=Math.max(cameraImpact,.72+Math.min(.25,impactSpeed*.02))}
- positionX=THREE.MathUtils.clamp(positionX,-7.35,7.35)
+ if(Math.abs(positionX)>6.25){const wallSide=Math.sign(positionX),impactSpeed=Math.abs(lateralVelocity);positionX=wallSide*6.25;lateralVelocity=-wallSide*impactSpeed*.22;speed-=Math.sign(speed||1)*(18+impactSpeed*.45)*dt;cameraImpact=Math.max(cameraImpact,.72+Math.min(.25,impactSpeed*.02))}
+ positionX=THREE.MathUtils.clamp(positionX,-6.25,6.25)
  driftAmount=THREE.MathUtils.clamp(Math.abs(lateralVelocity)*.22+(c.hand&&speed>30?.35:0),0,1)
  $('surface-state').textContent=offroad?'OFF-ROAD · LOW GRIP':'ASPHALT · HIGH GRIP'
  $('surface-state').classList.toggle('offroad',offroad)
@@ -490,7 +493,7 @@ function update(dt){
  carAnchor.rotation.z=THREE.MathUtils.damp(carAnchor.rotation.z,roadRoll-steer*.028*speedFactor-Math.sign(lateralVelocity)*Math.min(.075,Math.abs(lateralVelocity)*.014)*(spec.roll||1),4.2,dt)
  const bodyPitch=THREE.MathUtils.clamp((gas?1:0)-(brake?1:0),-1,1)*Math.min(.045,Math.abs(speed)/2400)
  carAnchor.rotation.x=THREE.MathUtils.damp(carAnchor.rotation.x,bodyPitch,4.5,dt)
- carAnchor.position.y=roadHeight(trackZ)+(spec.ride||0)+Math.sin(distance*.42)*Math.min(.035,Math.abs(speed)/2600)
+ carAnchor.position.y=roadHeight(trackZ)+(spec.ride||0)+.045+Math.sin(distance*.42)*Math.min(.025,Math.abs(speed)/3000)
  carMesh.userData.wheels.forEach(w=>w.node.position.copy(w.basePosition))
  carMesh.updateMatrixWorld(true)
  const wheelTargets=carMesh.userData.wheels.map((w,i)=>{
@@ -549,19 +552,19 @@ function update(dt){
 function cameraUpdate(dt){
  if(!driving){camera.fov=THREE.MathUtils.damp(camera.fov,48,2.4,dt);camera.updateProjectionMatrix();carAnchor.rotation.y+=dt*.22;camera.position.lerp(new THREE.Vector3(6.8,3.1,7.4),1-Math.exp(-dt*2.6));camera.lookAt(carAnchor.position.x,.85,0);return}
  const target=new THREE.Vector3(carAnchor.position.x,carAnchor.position.y+1.0,0)
- const modes=[new THREE.Vector3(0,4.2,9.7),new THREE.Vector3(0,1.48,-.72),new THREE.Vector3(0,6.2,15)]
+ const modes=[new THREE.Vector3(0,4.2,9.7),new THREE.Vector3(0,1.18,.12),new THREE.Vector3(0,2.75,6.1),new THREE.Vector3(0,6.2,15)]
  const speedRatio=Math.min(Math.abs(speed)/Math.max(CARS[selected].top,1),1)
  const cameraSlip=THREE.MathUtils.clamp(lateralVelocity*.018,-.2,.2)
  cameraImpact=THREE.MathUtils.damp(cameraImpact,0,5.5,dt)
  cameraRoll=THREE.MathUtils.damp(cameraRoll,-steer*speedRatio*.045-Math.sign(lateralVelocity)*Math.min(.035,Math.abs(lateralVelocity)*.006)-Math.sign(lateralVelocity||1)*Math.min(.045,cameraImpact*.055),3.8,dt)
  const speedFov=62+Math.min(11,speedRatio*14)
  camera.fov=THREE.MathUtils.damp(camera.fov,speedFov,2.4,dt);camera.updateProjectionMatrix()
- const lookAhead=cameraMode===1? -42 : -Math.min(22,8+speedRatio*14)
+ const lookAhead=cameraMode===1? -24 : -Math.min(22,8+speedRatio*14)
  const shake=cameraImpact*(.035+speedRatio*.025)
  const offset=new THREE.Vector3(Math.sin(distance*.7)*shake,cameraSlip+cameraImpact*.07,0)
  const desiredCamera=target.clone().add(modes[cameraMode]).add(offset)
- camera.position.lerp(desiredCamera,1-Math.exp(-dt*(cameraMode===1?8:3.6)))
- camera.lookAt(target.x+lateralVelocity*.045+Math.sign(lateralVelocity)*cameraImpact*.08, cameraMode===1?carAnchor.position.y+1.35:carAnchor.position.y+1.0, lookAhead)
+ camera.position.lerp(desiredCamera,1-Math.exp(-dt*(cameraMode===1?10:cameraMode===2?5.5:3.6)))
+ camera.lookAt(target.x+lateralVelocity*.045+Math.sign(lateralVelocity)*cameraImpact*.08, cameraMode===1?carAnchor.position.y+1.16:carAnchor.position.y+1.0, lookAhead)
  camera.rotateZ(cameraRoll)
 }
 camera.position.set(6.8,3.1,7.4);camera.lookAt(carAnchor.position.x,.85,0)
@@ -569,6 +572,6 @@ let last=performance.now()
 function frame(now){requestAnimationFrame(frame);const dt=Math.min((now-last)/1000,.04);last=now;try{update(dt);cameraUpdate(dt);const gl=renderer.getContext(),canRender=!document.hidden&&!renderDiagnostics.contextLost&&!gl.isContextLost();if(canRender){renderer.render(scene,camera);renderDiagnostics.frameCount++;diagnosticFrameCount++;renderDiagnostics.lastRenderError=null}if(renderDiagnostics.frameCount%15===0||renderDiagnostics.contextLost||gl.isContextLost())inspectRenderState(now)}catch(error){renderDiagnostics.lastRenderError=String(error?.message||error);console.error('ZA Racing render loop error:',error);inspectRenderState(now)}}
 inspectRenderState(performance.now())
 requestAnimationFrame(frame)
-addEventListener('resize',()=>{camera.aspect=innerWidth/innerHeight;camera.updateProjectionMatrix();renderer.setPixelRatio(Math.max(.65,Math.min(devicePixelRatio,mobileRender?1:1.15,Math.sqrt(900000/(innerWidth*innerHeight)))));renderer.setSize(innerWidth,innerHeight,false);inspectRenderState(performance.now())})
+addEventListener('resize',()=>{camera.aspect=innerWidth/innerHeight;camera.updateProjectionMatrix();renderer.setPixelRatio(Math.max(.65,Math.min(devicePixelRatio,mobileRender?.82:1,Math.sqrt(520000/(innerWidth*innerHeight)))));renderer.setSize(innerWidth,innerHeight,false);inspectRenderState(performance.now())})
 document.addEventListener('visibilitychange',()=>{last=performance.now();if(document.hidden&&audioContext)audioContext.suspend().catch(()=>{})})
 $('garage-screen').classList.remove('hidden')
