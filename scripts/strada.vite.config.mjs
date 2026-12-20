@@ -90,6 +90,23 @@ function buildRendererChunkPlan({getModuleIds,getModuleInfo}){
   return layerById
 }
 
+const rendererBundleReport={
+  name:'za-renderer-bundle-report',
+  generateBundle(_options,bundle){
+    const chunks=Object.values(bundle).filter(item=>item.type==='chunk')
+    const byFile=new Map(chunks.map(chunk=>[chunk.fileName,chunk]))
+    const rendererChunks=chunks.filter(chunk=>chunk.name==='renderer'||chunk.name.startsWith('strada-renderer-layer-'))
+    const total=rendererChunks.reduce((sum,chunk)=>sum+chunk.code.length,0)
+    console.log('ZA renderer aggregate: '+(total/1024).toFixed(2)+' KB across '+rendererChunks.length+' chunks.')
+    for(const chunk of rendererChunks){
+      const modules=Object.entries(chunk.modules).map(([id,info])=>({id,size:info.renderedLength||0,original:info.originalLength||0}))
+      modules.sort((a,b)=>b.size-a.size)
+      console.log('ZA renderer chunk '+chunk.name+': '+(chunk.code.length/1024).toFixed(2)+' KB, '+modules.length+' modules, imports ['+chunk.imports.map(x=>byFile.get(x)?.name||x).join(', ')+'].')
+      for(const module of modules.slice(0,8))console.log('ZA renderer module '+chunk.name+': '+(module.size/1024).toFixed(2)+' KB rendered / '+(module.original/1024).toFixed(2)+' KB original — '+module.id)
+    }
+  }
+}
+
 export default defineConfig({
   root,
   base:'./',
@@ -97,6 +114,7 @@ export default defineConfig({
     outDir:resolve(process.cwd(),'dist'),
     emptyOutDir:true,
     sourcemap:false,
+    plugins:[rendererBundleReport],
     rollupOptions:{
       onwarn(warning,defaultHandler){
         if(warning.code==='CIRCULAR_CHUNK')throw new Error('Renderer chunk regression: '+warning.message)
