@@ -12,6 +12,7 @@ const groups={
   'strada-audio-dsp':['sonic-traffic.js','sonic-road.js','sonic-weather.js','sonic-ambience.js']
 }
 const chunkByFile=new Map(Object.entries(groups).flatMap(([chunk,files])=>files.map(file=>[file,chunk])))
+let rendererChunkPlan
 
 function stronglyConnectedComponents(nodes,edges){
   let next=0
@@ -105,8 +106,8 @@ export default defineConfig({
           const independent=chunkByFile.get(basename(id.split('?')[0]))
           if(independent)return independent
           if(!context?.getModuleIds||!context?.getModuleInfo)return undefined
-          if(!this.__zaRendererChunkPlan)this.__zaRendererChunkPlan=buildRendererChunkPlan(context)
-          return this.__zaRendererChunkPlan.get(id)
+          if(!rendererChunkPlan)rendererChunkPlan=buildRendererChunkPlan(context)
+          return rendererChunkPlan.get(id)
         }
       }
     }
