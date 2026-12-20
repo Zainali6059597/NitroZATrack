@@ -1,5 +1,6 @@
 import * as THREE from 'three'
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js'
+import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js'
 
 const CARS = [
   {name:'911 CARRERA S',brand:'PORSCHE',model:'CARRERA S',class:'SPORTS COUPE',power:443,top:308,accel:12.8,mass:1.0,grip:1.08,wheelbase:2.45,stance:1.92,ride:0.04,steer:1.04,stability:1.12,brake:1.02,offroad:0.92,spring:1.02,damping:1.08,roll:1.0,steerRate:5.5,color:0xcbd2db,asset:'./assets/cars/rear-engine-sports-coupe.glb'},
@@ -174,8 +175,47 @@ const modelCache=new Map()
 const wheelAuditRegistry=new Map()
 const wheelContactTelemetry={updatedAt:null,sampleCount:0,vehicle:null,active:false,speed:0,wheels:[],summary:{grounded:0,airborne:0,compressed:0,rebounding:0}}
 if(typeof window!=='undefined'){window.__ZA_WHEEL_AUDIT__=wheelAuditRegistry;window.__ZA_WHEEL_CONTACT__=wheelContactTelemetry}
-const auditPanel=document.createElement('section');auditPanel.id='za-wheel-audit';auditPanel.style.cssText='position:fixed;z-index:30;right:12px;bottom:12px;width:min(390px,calc(100vw - 24px));max-height:42vh;overflow:auto;padding:10px 12px;background:rgba(8,12,19,.94);border:1px solid #34516d;border-radius:10px;color:#e9f2ff;font:11px/1.45 ui-monospace,monospace;box-shadow:0 8px 28px #0008;';auditPanel.innerHTML='<div style="display:flex;gap:6px;align-items:center;justify-content:space-between;flex-wrap:wrap"><b>WHEEL RIG AUDIT · 7 ASSETS · BUILD 38</b><span style="display:flex;gap:5px;flex-wrap:wrap"><button id="za-audit-run" type="button" style="background:#1c4161;color:white;border:1px solid #4d83a9;border-radius:6px;padding:5px 8px;font:inherit">RUN ALL 7</button><button id="za-throttle-test" type="button" style="background:#24452f;color:#d8ffe3;border:1px solid #4b8b5d;border-radius:6px;padding:5px 8px;font:inherit">RUN 4S THROTTLE TEST</button><button id="za-audit-export" type="button" style="background:#182b3c;color:#bfe2ff;border:1px solid #41627c;border-radius:6px;padding:5px 8px;font:inherit" disabled>EXPORT JSON</button></span></div><div id="za-render-diagnostics" style="margin-top:8px;padding:7px 8px;border:1px solid #31536d;border-radius:6px;background:#0d1a27;color:#b9d8ef">RENDER CHECK · waiting for first frame</div><div id="za-webgl-probe" style="margin-top:6px;padding:7px 8px;border:1px solid #6b4c32;border-radius:6px;background:#21170f;color:#ffd9aa">FRESH CONTEXT PROBE · waiting</div><div id="za-input-diagnostics" style="margin-top:6px;padding:7px 8px;border:1px solid #31536d;border-radius:6px;background:#0d1a27;color:#b9d8ef">INPUT · waiting</div><div id="za-throttle-result" style="margin-top:6px;padding:7px 8px;border:1px solid #29465c;border-radius:6px;background:#0d1a27;color:#b9d8ef">THROTTLE TEST · idle</div><div id="za-contact-telemetry" style="margin-top:8px;padding:7px 8px;border:1px solid #29465c;border-radius:6px;background:#0d1a27;color:#b9d8ef">CONTACT TELEMETRY · waiting for vehicle</div><pre id="za-audit-output" style="white-space:pre-wrap;overflow-wrap:anywhere;margin:8px 0 0">No models audited yet.</pre>';document.body.append(auditPanel)
+const auditPanel=document.createElement('section');auditPanel.id='za-wheel-audit';auditPanel.style.cssText='position:fixed;z-index:30;right:12px;bottom:12px;width:min(390px,calc(100vw - 24px));max-height:42vh;overflow:auto;padding:10px 12px;background:rgba(8,12,19,.94);border:1px solid #34516d;border-radius:10px;color:#e9f2ff;font:11px/1.45 ui-monospace,monospace;box-shadow:0 8px 28px #0008;';auditPanel.innerHTML='<div style="display:flex;gap:6px;align-items:center;justify-content:space-between;flex-wrap:wrap"><b>WHEEL RIG AUDIT · 7 ASSETS · BUILD 39</b><span style="display:flex;gap:5px;flex-wrap:wrap"><button id="za-audit-run" type="button" style="background:#1c4161;color:white;border:1px solid #4d83a9;border-radius:6px;padding:5px 8px;font:inherit">RUN ALL 7</button><button id="za-render-stage-test" type="button" style="background:#493719;color:#ffe5b8;border:1px solid #9c7132;border-radius:6px;padding:5px 8px;font:inherit">RUN GPU STAGE TEST</button><button id="za-throttle-test" type="button" style="background:#24452f;color:#d8ffe3;border:1px solid #4b8b5d;border-radius:6px;padding:5px 8px;font:inherit">RUN 4S THROTTLE TEST</button><button id="za-audit-export" type="button" style="background:#182b3c;color:#bfe2ff;border:1px solid #41627c;border-radius:6px;padding:5px 8px;font:inherit" disabled>EXPORT JSON</button></span></div><div id="za-render-diagnostics" style="margin-top:8px;padding:7px 8px;border:1px solid #31536d;border-radius:6px;background:#0d1a27;color:#b9d8ef">RENDER CHECK · waiting for first frame</div><div id="za-render-stage-result" style="margin-top:6px;padding:7px 8px;border:1px solid #6b4c32;border-radius:6px;background:#21170f;color:#ffd9aa">GPU STAGES · not run</div><div id="za-webgl-probe" style="margin-top:6px;padding:7px 8px;border:1px solid #6b4c32;border-radius:6px;background:#21170f;color:#ffd9aa">FRESH CONTEXT PROBE · waiting</div><div id="za-input-diagnostics" style="margin-top:6px;padding:7px 8px;border:1px solid #31536d;border-radius:6px;background:#0d1a27;color:#b9d8ef">INPUT · waiting</div><div id="za-throttle-result" style="margin-top:6px;padding:7px 8px;border:1px solid #29465c;border-radius:6px;background:#0d1a27;color:#b9d8ef">THROTTLE TEST · idle</div><div id="za-contact-telemetry" style="margin-top:8px;padding:7px 8px;border:1px solid #29465c;border-radius:6px;background:#0d1a27;color:#b9d8ef">CONTACT TELEMETRY · waiting for vehicle</div><pre id="za-audit-output" style="white-space:pre-wrap;overflow-wrap:anywhere;margin:8px 0 0">No models audited yet.</pre>';document.body.append(auditPanel)
 const auditOutput=document.getElementById('za-audit-output'),auditRun=document.getElementById('za-audit-run'),auditExport=document.getElementById('za-audit-export'),contactTelemetryOutput=document.getElementById('za-contact-telemetry')
+const renderStageButton=document.getElementById('za-render-stage-test')
+const renderStageTest={running:false,stages:[],startedAt:null,finishedAt:null}
+async function runProgressiveRenderTest(){
+ if(renderStageTest.running)return renderStageTest
+ if(!renderer||renderer.getContext().isContextLost())return {error:'Renderer context unavailable'}
+ renderStageTest.running=true;renderStageTest.stages=[];renderStageTest.startedAt=new Date().toISOString()
+ const gl=renderer.getContext(),roots=[ground,roadGroup,dashGroup,mountainGroup,sceneryGroup,terrainDetailGroup,roadsideGroup,carAnchor,showroom]
+ const original=roots.map(root=>[root,root.visible])
+ const stages=[
+  {name:'EMPTY CLEAR',visible:[]},
+  {name:'GARAGE + VEHICLE',visible:[carAnchor,showroom]},
+  {name:'ROAD CORE',visible:[ground,roadGroup,dashGroup,carAnchor]},
+  {name:'SCENERY BATCHES',visible:[ground,roadGroup,dashGroup,mountainGroup,sceneryGroup,terrainDetailGroup,roadsideGroup,carAnchor]},
+  {name:'FULL ENVIRONMENT',visible:roots}
+ ]
+ const panel=document.getElementById('za-render-stage-result')
+ try{
+  for(const stage of stages){
+   roots.forEach(root=>root.visible=stage.visible.includes(root))
+   await new Promise(resolve=>requestAnimationFrame(resolve))
+   const before=renderer.info.render.calls
+   let error=null
+   try{renderer.render(scene,camera);gl.finish();const code=gl.getError();if(code!==gl.NO_ERROR)error='WebGL error '+code}catch(e){error=String(e?.message||e)}
+   const lost=gl.isContextLost()
+   const result={name:stage.name,ok:!error&&!lost,contextLost:lost,error,drawCalls:renderer.info.render.calls,triangles:renderer.info.render.triangles,geometryCount:renderer.info.memory.geometries,textureCount:renderer.info.memory.textures,frames:renderDiagnostics.frameCount,drawCallDelta:renderer.info.render.calls-before}
+   renderStageTest.stages.push(result)
+   if(panel)panel.textContent='GPU STAGES · '+renderStageTest.stages.map(r=>r.name+': '+(r.ok?'PASS':'FAIL '+(r.error||'CONTEXT LOST'))+' ('+r.drawCalls+' calls / '+r.triangles+' tris)').join(' · ')
+   if(!result.ok)break
+  }
+ }finally{
+  original.forEach(([root,visible])=>root.visible=visible)
+  renderStageTest.running=false;renderStageTest.finishedAt=new Date().toISOString()
+  if(typeof window!=='undefined')window.__ZA_RENDER_STAGE_TEST__=JSON.parse(JSON.stringify(renderStageTest))
+  inspectRenderState(performance.now())
+ }
+ return renderStageTest
+}
+renderStageButton.addEventListener('click',()=>{runProgressiveRenderTest().catch(error=>{renderStageTest.running=false;const panel=document.getElementById('za-render-stage-result');if(panel)panel.textContent='GPU STAGES · ERROR · '+String(error?.message||error)})})
+
 let wheelAuditRunId=0,auditRunning=false,testThrottleUntil=0
 const throttleTest={active:false,samples:0,startSpeed:0,peakSpeed:0,startDistance:0,startSampleCount:0,minTravel:0,maxTravel:0,stateChanges:0,lastStates:''}
 const throttleButton=document.getElementById('za-throttle-test'),throttleOutput=document.getElementById('za-throttle-result')
@@ -200,21 +240,22 @@ async function runThrottleTest(){
  console.info('ZA Racing throttle test result:',result);return result
 }
 throttleButton.addEventListener('click',()=>{runThrottleTest().catch(error=>{throttleTest.active=false;testThrottleUntil=0;throttleOutput.textContent='THROTTLE TEST · ERROR · '+String(error?.message||error)})})
-if(typeof window!=='undefined'){window.__ZA_WHEEL_AUDIT__=wheelAuditRegistry;window.__ZA_EXPORT_WHEEL_AUDIT__=exportWheelAudit;window.__ZA_GET_WHEEL_CONTACT__=()=>JSON.parse(JSON.stringify(wheelContactTelemetry));window.__ZA_RENDER_DIAGNOSTICS__=renderDiagnostics}
+if(typeof window!=='undefined'){window.__ZA_WHEEL_AUDIT__=wheelAuditRegistry;window.__ZA_EXPORT_WHEEL_AUDIT__=exportWheelAudit;window.__ZA_GET_WHEEL_CONTACT__=()=>JSON.parse(JSON.stringify(wheelContactTelemetry));window.__ZA_RENDER_DIAGNOSTICS__=renderDiagnostics;window.__ZA_RENDER_STAGE_TEST__=renderStageTest;window.__ZA_RUN_RENDER_STAGE_TEST__=runProgressiveRenderTest}
 auditRun.addEventListener('click',async()=>{if(auditRunning)return;auditRunning=true;const runId=++wheelAuditRunId;auditRun.disabled=true;auditRun.textContent='AUDITING 0/7';wheelAuditRegistry.clear();renderWheelAudit();let completed=0;try{for(const spec of CARS){if(runId!==wheelAuditRunId)break;const startedAt=Date.now();wheelAuditRegistry.set(spec.name,{asset:spec.asset,runId, status:'loading',valid:false,error:null,attemptedAt:new Date(startedAt).toISOString(),found:[],missing:['FL','FR','RL','RR'],wheels:[]});renderWheelAudit();try{const auditedModel=await loadVehicle(spec);const report=wheelAuditRegistry.get(spec.name);disposeVehicleModel(auditedModel);wheelAuditRegistry.set(spec.name,{...report,runId,status:'success',error:null,finishedAt:new Date().toISOString(),durationMs:Date.now()-startedAt})}catch(error){const message=String(error?.message||error||'Unknown asset load failure');console.error('Wheel audit asset failed:',spec.name,spec.asset,error);wheelAuditRegistry.set(spec.name,{asset:spec.asset,runId,status:'failed',valid:false,error:message,attemptedAt:new Date(startedAt).toISOString(),finishedAt:new Date().toISOString(),durationMs:Date.now()-startedAt,found:[],missing:['FL','FR','RL','RR'],wheels:[]})}completed++;auditRun.textContent='AUDITING '+completed+'/'+CARS.length;renderWheelAudit()}const snapshot=wheelAuditSnapshot();auditRun.textContent=snapshot.failedAssets?'AUDIT DONE · '+snapshot.failedAssets+' FAILED':'AUDIT COMPLETE'}finally{auditRunning=false;auditRun.disabled=false}})
 async function loadVehicle(spec){
   if(!modelCache.has(spec.asset)){const pending=modelLoader.loadAsync(spec.asset);modelCache.set(spec.asset,pending);pending.catch(()=>{if(modelCache.get(spec.asset)===pending)modelCache.delete(spec.asset)})}
   const gltf=await modelCache.get(spec.asset)
   const model=gltf.scene.clone(true)
-  const paintMaterials=[]
+  const paintMaterials=[],materialCloneCache=new Map()
   model.traverse(node=>{
     if(!node.isMesh)return
     node.castShadow=true;node.receiveShadow=true
     if(node.material){
       const cloneMaterial=m=>{
-        const cloned=m.clone();cloned.envMapIntensity=1
+        let cloned=materialCloneCache.get(m.uuid)
+        if(!cloned){cloned=m.clone();cloned.envMapIntensity=1;materialCloneCache.set(m.uuid,cloned)}
         const names=(String(node.name)+' '+String(m.name)).toLowerCase()
-        if(cloned.color && /paint|body|car.?body|exterior|shell|fender|bumper|hood|bonnet|door.?panel/.test(names)) paintMaterials.push(cloned)
+        if(cloned.color && /paint|body|car.?body|exterior|shell|fender|bumper|hood|bonnet|door.?panel/.test(names)&&!paintMaterials.includes(cloned))paintMaterials.push(cloned)
         return cloned
       }
       node.material=Array.isArray(node.material)?node.material.map(cloneMaterial):cloneMaterial(node.material)
@@ -350,6 +391,38 @@ async function loadVehicle(spec){
     for(const {w} of measured){w.basePosition.copy(w.node.position);w.basePositionY=w.node.position.y}
   }
   model.updateMatrixWorld(true)
+  // Merge only static, single-material body meshes in model-local space.
+  // Wheel pivots and every descendant remain untouched for calibration/animation.
+  const wheelRoots=new Set(wheels.map(w=>w.node)),mergeBuckets=new Map()
+  let sourceStaticMeshCount=0,mergedStaticMeshCount=0
+  const isWheelSubtree=node=>{let parent=node;while(parent&&parent!==model){if(wheelRoots.has(parent))return true;parent=parent.parent}return false}
+  const attributeSignature=geometry=>Object.keys(geometry.attributes).sort().map(name=>{const a=geometry.attributes[name];return name+':'+a.itemSize+':'+a.normalized+':'+a.array.constructor.name}).join('|')+'|'+(geometry.index?'indexed':'nonindexed')
+  const inverseModel=model.matrixWorld.clone().invert()
+  model.traverse(node=>{
+    if(!node.isMesh||node===model||!node.geometry||!node.material||Array.isArray(node.material)||node.isSkinnedMesh||node.skeleton||node.morphTargetInfluences||Object.keys(node.geometry.morphAttributes||{}).some(key=>node.geometry.morphAttributes[key]?.length)||node.geometry.groups?.length||isWheelSubtree(node))return
+    const signature=node.material.uuid+'|'+attributeSignature(node.geometry)
+    let bucket=mergeBuckets.get(signature)
+    if(!bucket){bucket={material:node.material,items:[]};mergeBuckets.set(signature,bucket)}
+    const geometry=node.geometry.clone(),relative=inverseModel.clone().multiply(node.matrixWorld)
+    geometry.applyMatrix4(relative)
+    bucket.items.push({node,geometry});sourceStaticMeshCount++
+  })
+  for(const bucket of mergeBuckets.values()){
+    if(bucket.items.length<2){bucket.items.forEach(item=>item.geometry.dispose());continue}
+    let mergedGeometry=null
+    try{mergedGeometry=mergeGeometries(bucket.items.map(item=>item.geometry),false)}catch(error){console.warn('Static mesh merge skipped:',error)}
+    bucket.items.forEach(item=>item.geometry.dispose())
+    if(!mergedGeometry)continue
+    mergedGeometry.computeBoundingBox();mergedGeometry.computeBoundingSphere()
+    const mergedMesh=new THREE.Mesh(mergedGeometry,bucket.material)
+    mergedMesh.name='ZA_STATIC_MERGED_'+(++mergedStaticMeshCount)
+    mergedMesh.castShadow=true;mergedMesh.receiveShadow=true
+    model.add(mergedMesh)
+    bucket.items.forEach(item=>item.node.parent?.remove(item.node))
+  }
+  model.updateMatrixWorld(true)
+  model.userData.meshOptimization={sourceStaticMeshCount,mergedStaticMeshCount,retainedMeshCount:0}
+  model.traverse(node=>{if(node.isMesh)model.userData.meshOptimization.retainedMeshCount++})
   model.userData.wheels=wheels
   model.userData.spec=spec
   model.userData.paintMaterials=paintMaterials
