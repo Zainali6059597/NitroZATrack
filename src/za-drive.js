@@ -16,14 +16,15 @@ scene.background=new THREE.Color(0x9db4c8)
 scene.fog=new THREE.Fog(0x9db4c8,100,520)
 const camera=new THREE.PerspectiveCamera(62,innerWidth/innerHeight,.1,900)
 const mobileRender=matchMedia('(pointer:coarse)').matches
-const driveCanvas=$('drive-world')
+let driveCanvas=$('drive-world')
+driveCanvas.tabIndex=0
 let rendererInitError=null
 let renderer
 try{renderer=new THREE.WebGLRenderer({canvas:driveCanvas,antialias:false,powerPreference:'low-power',failIfMajorPerformanceCaveat:false,stencil:false,depth:true,preserveDrawingBuffer:false})}catch(error){rendererInitError=String(error?.message||error);driveCanvas.dataset.zaRendererError=rendererInitError;console.error('ZA renderer initialization failed:',error);const failure=document.createElement('div');failure.id='za-render-fatal';failure.style.cssText='position:fixed;z-index:99999;inset:16px auto auto 16px;max-width:calc(100vw - 32px);padding:14px 16px;background:#260d12;color:#ffe6e8;border:1px solid #e34b5a;border-radius:8px;font:12px/1.5 ui-monospace,monospace';failure.textContent='ZA RACING · WEBGL INITIALIZATION FAILED · '+rendererInitError;document.body.append(failure);throw error}
 const renderPixelRatio=Math.min(devicePixelRatio,mobileRender?.82:1,Math.sqrt(520000/(innerWidth*innerHeight)))
 renderer.setPixelRatio(Math.max(.65,renderPixelRatio))
 renderer.setSize(innerWidth,innerHeight,false)
-const renderDiagnostics={rendererReady:true,contextLost:false,contextLossCount:0,contextLostAt:null,contextRestoredAt:null,frameCount:0,lastRenderAt:0,lastRenderError:null,canvasWidth:0,canvasHeight:0,drawCalls:0,triangles:0,gpuGeometries:0,gpuTextures:0,visibleMeshes:0,totalMeshes:0,roadVisible:false,showroomVisible:true,vehicleLoaded:false,vehicleVisible:false,vehicleBounds:null,cameraPosition:null,cameraDirection:null,fps:0}
+const renderDiagnostics={rendererReady:true,contextLost:false,contextLossCount:0,contextLostAt:null,contextRestoredAt:null,rendererGeneration:1,rebuildAttempts:0,rebuildSucceeded:0,frameCount:0,lastRenderAt:0,lastRenderError:null,canvasWidth:0,canvasHeight:0,drawCalls:0,triangles:0,gpuGeometries:0,gpuTextures:0,visibleMeshes:0,totalMeshes:0,roadVisible:false,showroomVisible:true,vehicleLoaded:false,vehicleVisible:false,vehicleBounds:null,cameraPosition:null,cameraDirection:null,fps:0}
 let diagnosticFrameWindow=performance.now(),diagnosticFrameCount=0
 function inspectRenderState(now){
  const gl=renderer.getContext(),rect=driveCanvas.getBoundingClientRect();let totalMeshes=0,visibleMeshes=0
@@ -56,14 +57,41 @@ function runMinimalWebGLProbe(){
  const panel=document.getElementById('za-webgl-probe');if(panel)panel.textContent='FRESH CONTEXT PROBE · '+(result.clearSucceeded?'PASS':'FAIL')+' · '+(result.contextType||'none')+' · '+(result.version||result.error||'no details')+' · MAX TEX '+(result.maxTextureSize||'—')+' · PIXEL '+(result.clearPixel||'—')
  return result
 }
-driveCanvas.addEventListener('webglcontextlost',event=>{event.preventDefault();renderDiagnostics.contextLost=true;renderDiagnostics.contextLossCount++;renderDiagnostics.contextLostAt=performance.now();renderDiagnostics.lastRenderError='WebGL context lost'+(event.statusMessage?' · '+event.statusMessage:'');console.error('ZA Racing WebGL context lost; render loop suspended until restoration');if(!window.__ZA_WEBGL_PROBE__)runMinimalWebGLProbe()})
-driveCanvas.addEventListener('webglcontextrestored',()=>{renderDiagnostics.contextLost=false;renderDiagnostics.contextRestoredAt=performance.now();renderDiagnostics.lastRenderError=null;renderer.setPixelRatio(Math.max(.65,Math.min(devicePixelRatio,mobileRender?.82:1,Math.sqrt(520000/(innerWidth*innerHeight)))));renderer.setSize(innerWidth,innerHeight,false);last=performance.now();console.info('ZA Racing WebGL context restored; renderer resources will be rebuilt by Three.js')})
-renderer.shadowMap.enabled=false
-renderer.shadowMap.autoUpdate=false
-renderer.info.autoReset=true
-renderer.outputColorSpace=THREE.SRGBColorSpace
-renderer.toneMapping=THREE.ACESFilmicToneMapping
-renderer.toneMappingExposure=1.08
+function configureRenderer(target){
+ target.setPixelRatio(Math.max(.65,Math.min(devicePixelRatio,mobileRender?.82:1,Math.sqrt(520000/(innerWidth*innerHeight)))))
+ target.setSize(innerWidth,innerHeight,false)
+ target.shadowMap.enabled=false;target.shadowMap.autoUpdate=false;target.info.autoReset=true
+ target.outputColorSpace=THREE.SRGBColorSpace;target.toneMapping=THREE.ACESFilmicToneMapping;target.toneMappingExposure=1.08
+}
+function rebuildRenderer(lostCanvas){
+ if(lostCanvas!==driveCanvas)return
+ const previousRenderer=renderer,replacement=lostCanvas.cloneNode(false)
+ replacement.id='drive-world';lostCanvas.replaceWith(replacement);driveCanvas=replacement;driveCanvas.tabIndex=0
+ try{
+  try{previousRenderer.dispose()}catch(disposeError){console.warn('Old renderer disposal after context loss:',disposeError)}
+  renderer=new THREE.WebGLRenderer({canvas:driveCanvas,antialias:false,powerPreference:'low-power',failIfMajorPerformanceCaveat:false,stencil:false,depth:true,preserveDrawingBuffer:false})
+  configureRenderer(renderer);attachRendererContextEvents(driveCanvas)
+  renderDiagnostics.rendererReady=true;renderDiagnostics.contextLost=false;renderDiagnostics.rendererGeneration++;renderDiagnostics.rebuildSucceeded++;renderDiagnostics.lastRenderError=null;renderDiagnostics.frameCount=0
+  diagnosticFrameWindow=performance.now();diagnosticFrameCount=0;last=performance.now()
+  console.info('ZA Racing renderer recreated on a fresh canvas after WebGL context loss')
+ }catch(error){renderDiagnostics.rendererReady=false;renderDiagnostics.lastRenderError='fresh renderer rebuild failed: '+String(error?.message||error);console.error('ZA Racing fresh renderer rebuild failed:',error)}
+}
+function attachRendererContextEvents(canvas){
+ canvas.addEventListener('webglcontextlost',event=>{
+  event.preventDefault();if(canvas!==driveCanvas)return
+  renderDiagnostics.contextLost=true;renderDiagnostics.contextLossCount++;renderDiagnostics.contextLostAt=performance.now();renderDiagnostics.lastRenderError='WebGL context lost'+(event.statusMessage?' · '+event.statusMessage:'')
+  console.error('ZA Racing WebGL context lost; testing fresh context and recreating renderer')
+  if(!window.__ZA_WEBGL_PROBE__)runMinimalWebGLProbe()
+  if(renderDiagnostics.rebuildAttempts<2){renderDiagnostics.rebuildAttempts++;const lost=canvas;requestAnimationFrame(()=>rebuildRenderer(lost))}
+ })
+ canvas.addEventListener('webglcontextrestored',()=>{
+  if(canvas!==driveCanvas)return
+  renderDiagnostics.contextLost=false;renderDiagnostics.contextRestoredAt=performance.now();renderDiagnostics.lastRenderError=null
+  configureRenderer(renderer);last=performance.now();console.info('ZA Racing original WebGL context restored')
+ })
+}
+attachRendererContextEvents(driveCanvas)
+configureRenderer(renderer)
 scene.add(new THREE.HemisphereLight(0xddeaff,0x34404a,2.0))
 const sun=new THREE.DirectionalLight(0xffe4c2,2.55);sun.position.set(-65,100,35);sun.castShadow=false;scene.add(sun)
 const skyFill=new THREE.DirectionalLight(0x9cc9ef,.8);skyFill.position.set(55,35,-90);scene.add(skyFill)
@@ -143,7 +171,7 @@ const modelCache=new Map()
 const wheelAuditRegistry=new Map()
 const wheelContactTelemetry={updatedAt:null,sampleCount:0,vehicle:null,active:false,speed:0,wheels:[],summary:{grounded:0,airborne:0,compressed:0,rebounding:0}}
 if(typeof window!=='undefined'){window.__ZA_WHEEL_AUDIT__=wheelAuditRegistry;window.__ZA_WHEEL_CONTACT__=wheelContactTelemetry}
-const auditPanel=document.createElement('section');auditPanel.id='za-wheel-audit';auditPanel.style.cssText='position:fixed;z-index:30;right:12px;bottom:12px;width:min(390px,calc(100vw - 24px));max-height:42vh;overflow:auto;padding:10px 12px;background:rgba(8,12,19,.94);border:1px solid #34516d;border-radius:10px;color:#e9f2ff;font:11px/1.45 ui-monospace,monospace;box-shadow:0 8px 28px #0008;';auditPanel.innerHTML='<div style="display:flex;gap:6px;align-items:center;justify-content:space-between;flex-wrap:wrap"><b>WHEEL RIG AUDIT · 7 ASSETS · BUILD 36</b><span style="display:flex;gap:5px;flex-wrap:wrap"><button id="za-audit-run" type="button" style="background:#1c4161;color:white;border:1px solid #4d83a9;border-radius:6px;padding:5px 8px;font:inherit">RUN ALL 7</button><button id="za-throttle-test" type="button" style="background:#24452f;color:#d8ffe3;border:1px solid #4b8b5d;border-radius:6px;padding:5px 8px;font:inherit">RUN 4S THROTTLE TEST</button><button id="za-audit-export" type="button" style="background:#182b3c;color:#bfe2ff;border:1px solid #41627c;border-radius:6px;padding:5px 8px;font:inherit" disabled>EXPORT JSON</button></span></div><div id="za-render-diagnostics" style="margin-top:8px;padding:7px 8px;border:1px solid #31536d;border-radius:6px;background:#0d1a27;color:#b9d8ef">RENDER CHECK · waiting for first frame</div><div id="za-webgl-probe" style="margin-top:6px;padding:7px 8px;border:1px solid #6b4c32;border-radius:6px;background:#21170f;color:#ffd9aa">FRESH CONTEXT PROBE · waiting</div><div id="za-input-diagnostics" style="margin-top:6px;padding:7px 8px;border:1px solid #31536d;border-radius:6px;background:#0d1a27;color:#b9d8ef">INPUT · waiting</div><div id="za-throttle-result" style="margin-top:6px;padding:7px 8px;border:1px solid #29465c;border-radius:6px;background:#0d1a27;color:#b9d8ef">THROTTLE TEST · idle</div><div id="za-contact-telemetry" style="margin-top:8px;padding:7px 8px;border:1px solid #29465c;border-radius:6px;background:#0d1a27;color:#b9d8ef">CONTACT TELEMETRY · waiting for vehicle</div><pre id="za-audit-output" style="white-space:pre-wrap;overflow-wrap:anywhere;margin:8px 0 0">No models audited yet.</pre>';document.body.append(auditPanel)
+const auditPanel=document.createElement('section');auditPanel.id='za-wheel-audit';auditPanel.style.cssText='position:fixed;z-index:30;right:12px;bottom:12px;width:min(390px,calc(100vw - 24px));max-height:42vh;overflow:auto;padding:10px 12px;background:rgba(8,12,19,.94);border:1px solid #34516d;border-radius:10px;color:#e9f2ff;font:11px/1.45 ui-monospace,monospace;box-shadow:0 8px 28px #0008;';auditPanel.innerHTML='<div style="display:flex;gap:6px;align-items:center;justify-content:space-between;flex-wrap:wrap"><b>WHEEL RIG AUDIT · 7 ASSETS · BUILD 37</b><span style="display:flex;gap:5px;flex-wrap:wrap"><button id="za-audit-run" type="button" style="background:#1c4161;color:white;border:1px solid #4d83a9;border-radius:6px;padding:5px 8px;font:inherit">RUN ALL 7</button><button id="za-throttle-test" type="button" style="background:#24452f;color:#d8ffe3;border:1px solid #4b8b5d;border-radius:6px;padding:5px 8px;font:inherit">RUN 4S THROTTLE TEST</button><button id="za-audit-export" type="button" style="background:#182b3c;color:#bfe2ff;border:1px solid #41627c;border-radius:6px;padding:5px 8px;font:inherit" disabled>EXPORT JSON</button></span></div><div id="za-render-diagnostics" style="margin-top:8px;padding:7px 8px;border:1px solid #31536d;border-radius:6px;background:#0d1a27;color:#b9d8ef">RENDER CHECK · waiting for first frame</div><div id="za-webgl-probe" style="margin-top:6px;padding:7px 8px;border:1px solid #6b4c32;border-radius:6px;background:#21170f;color:#ffd9aa">FRESH CONTEXT PROBE · waiting</div><div id="za-input-diagnostics" style="margin-top:6px;padding:7px 8px;border:1px solid #31536d;border-radius:6px;background:#0d1a27;color:#b9d8ef">INPUT · waiting</div><div id="za-throttle-result" style="margin-top:6px;padding:7px 8px;border:1px solid #29465c;border-radius:6px;background:#0d1a27;color:#b9d8ef">THROTTLE TEST · idle</div><div id="za-contact-telemetry" style="margin-top:8px;padding:7px 8px;border:1px solid #29465c;border-radius:6px;background:#0d1a27;color:#b9d8ef">CONTACT TELEMETRY · waiting for vehicle</div><pre id="za-audit-output" style="white-space:pre-wrap;overflow-wrap:anywhere;margin:8px 0 0">No models audited yet.</pre>';document.body.append(auditPanel)
 const auditOutput=document.getElementById('za-audit-output'),auditRun=document.getElementById('za-audit-run'),auditExport=document.getElementById('za-audit-export'),contactTelemetryOutput=document.getElementById('za-contact-telemetry')
 let wheelAuditRunId=0,auditRunning=false,testThrottleUntil=0
 const throttleTest={active:false,samples:0,startSpeed:0,peakSpeed:0,startDistance:0,startSampleCount:0,minTravel:0,maxTravel:0,stateChanges:0,lastStates:''}
@@ -236,7 +264,7 @@ async function loadVehicle(spec){
       node,front:specWheel.front,side:specWheel.sideSign>0,sideSign:specWheel.sideSign,
       spinAxis,steerAxis:new THREE.Vector3(0,1,0),spinAngle:0,
       baseQuaternion:node.quaternion.clone(),basePosition:node.position.clone(),
-      basePositionY:node.position.y,suspensionOffset:0,suspensionVelocity:0,suspensionTravel:THREE.MathUtils.clamp((radius*.28+(spec.ride||0)*.16)*(spec.spring||1),.085,.235),
+      basePositionY:node.position.y,suspensionOffset:0,suspensionVelocity:0,suspensionTravel:THREE.MathUtils.clamp((radius*.34+(spec.ride||0)*.18)*(spec.spring||1),.12,.30),
       radius:THREE.MathUtils.clamp(radius,.18,.75),springFrequency:THREE.MathUtils.clamp(11.5*Math.sqrt(spec.spring||1)*Math.sqrt(.36/THREE.MathUtils.clamp(radius,.18,.75)),8.5,15.5),dampingRatio:THREE.MathUtils.clamp(spec.damping||1,.72,1.4),axisLabel:['X','Y','Z'][axisIndex],geometryValid:hasWheelGeometry,geometrySize:dims.map(value=>+value.toFixed(3))
     })
   }
@@ -279,7 +307,7 @@ async function loadVehicle(spec){
       const node=candidate.node,dimensions=candidate.dimensions,axisIndex=candidate.axisIndex
       const spinAxis=new THREE.Vector3(axisIndex===0?1:0,axisIndex===1?1:0,axisIndex===2?1:0)
       const confidence=THREE.MathUtils.clamp(1-candidate.score/1.5,0,1)
-      wheels.push({node,front:corner.front,side:corner.sideSign>0,sideSign:corner.sideSign,spinAxis,steerAxis:new THREE.Vector3(0,1,0),spinAngle:0,baseQuaternion:node.quaternion.clone(),basePosition:node.position.clone(),basePositionY:node.position.y,suspensionOffset:0,suspensionTravel:THREE.MathUtils.clamp(candidate.radius*.34*(spec.spring||1),.085,.235),radius:candidate.radius,springFrequency:THREE.MathUtils.clamp(11.5*Math.sqrt(spec.spring||1)*Math.sqrt(.36/Math.max(candidate.radius,.18)),8.5,15.5),dampingRatio:THREE.MathUtils.clamp(spec.damping||1,.72,1.4),axisLabel:['X','Y','Z'][axisIndex],geometryValid:true,geometrySize:[dimensions.x,dimensions.y,dimensions.z].map(n=>+n.toFixed(3)),inferred:true,inferenceScore:+candidate.score.toFixed(3),inferenceDistance:+candidate.distance.toFixed(3),inferenceConfidence:+confidence.toFixed(2)})
+      wheels.push({node,front:corner.front,side:corner.sideSign>0,sideSign:corner.sideSign,spinAxis,steerAxis:new THREE.Vector3(0,1,0),spinAngle:0,baseQuaternion:node.quaternion.clone(),basePosition:node.position.clone(),basePositionY:node.position.y,suspensionOffset:0,suspensionTravel:THREE.MathUtils.clamp(candidate.radius*.40*(spec.spring||1),.12,.30),radius:candidate.radius,springFrequency:THREE.MathUtils.clamp(11.5*Math.sqrt(spec.spring||1)*Math.sqrt(.36/Math.max(candidate.radius,.18)),8.5,15.5),dampingRatio:THREE.MathUtils.clamp(spec.damping||1,.72,1.4),axisLabel:['X','Y','Z'][axisIndex],geometryValid:true,geometrySize:[dimensions.x,dimensions.y,dimensions.z].map(n=>+n.toFixed(3)),inferred:true,inferenceScore:+candidate.score.toFixed(3),inferenceDistance:+candidate.distance.toFixed(3),inferenceConfidence:+confidence.toFixed(2)})
     }
   }
     model.updateMatrixWorld(true)
@@ -434,15 +462,15 @@ function updateEngineAudio(){
   skidFilter.frequency.setTargetAtTime(850+slip*1800,t,.1)
   engineFilter.frequency.setTargetAtTime(260+rpm*1250,t,.12)
 }
-function start(){driving=true;paused=false;startEngineAudio();setShowroom(false);$('garage-screen').classList.add('hidden');$('pause-screen').classList.add('hidden');$('hud').classList.remove('hidden');if(matchMedia('(pointer:coarse)').matches)$('touch-controls').classList.remove('hidden');toast('Drive safe. Find your line.')}
+function start(){driving=true;paused=false;startEngineAudio();setShowroom(false);$('garage-screen').classList.add('hidden');$('pause-screen').classList.add('hidden');$('hud').classList.remove('hidden');if(matchMedia('(pointer:coarse)').matches)$('touch-controls').classList.remove('hidden');driveCanvas.focus({preventScroll:true});toast('Drive safe. Find your line.')}
 $('start-drive').addEventListener('click',start)
 $('resume-drive').addEventListener('click',()=>{paused=false;audioContext?.resume().catch(()=>{});$('pause-screen').classList.add('hidden');$('hud').classList.remove('hidden')})
 $('back-garage').addEventListener('click',()=>{paused=false;driving=false;speed=0;audioContext?.suspend().catch(()=>{});setShowroom(true);$('pause-screen').classList.add('hidden');$('hud').classList.add('hidden');$('touch-controls').classList.add('hidden');$('garage-screen').classList.remove('hidden')})
 function pause(){if(!driving)return;paused=!paused;$('pause-screen').classList.toggle('hidden',!paused);$('hud').classList.toggle('hidden',paused)}
 function toast(msg){$('toast').textContent=msg;$('toast').classList.add('show');setTimeout(()=>$('toast').classList.remove('show'),1900)}
-function reset(){speed=0;positionX=0;lateralVelocity=0;distance=0;trackTravel=0;offroad=false;offroadBlend=0;driftAmount=0;carAnchor.position.x=roadCenterX(0);carAnchor.position.y=roadHeight(0)+(CARS[selected].ride||0);carAnchor.rotation.set(0,0,0);roadGroup.position.z=0;sceneryGroup.position.z=0;terrainDetailGroup.position.z=0;ground.position.z=-820;$('surface-state').textContent='ASPHALT · HIGH GRIP';$('surface-state').classList.remove('offroad');$('distance').textContent='0.00 KM';toast('Vehicle reset')}
-addEventListener('keydown',e=>{if(['ArrowUp','ArrowDown','ArrowLeft','ArrowRight','Space'].includes(e.code))e.preventDefault();keys.add(e.code);if(e.code==='Escape')pause();if(e.code==='KeyC'){cameraMode=(cameraMode+1)%4;toast(['CHASE CAMERA','COCKPIT VIEW','CLOSE CHASE','FAR CHASE'][cameraMode])}if(e.code==='KeyR')reset()})
-addEventListener('keyup',e=>keys.delete(e.code))
+function reset(){speed=0;positionX=0;lateralVelocity=0;distance=0;trackTravel=0;offroad=false;offroadBlend=0;driftAmount=0;carAnchor.position.x=roadCenterX(0);carAnchor.position.y=roadHeight(0)+(CARS[selected].ride||0)+.015;carAnchor.rotation.set(0,0,0);roadGroup.position.z=0;sceneryGroup.position.z=0;terrainDetailGroup.position.z=0;ground.position.z=-820;$('surface-state').textContent='ASPHALT · HIGH GRIP';$('surface-state').classList.remove('offroad');$('distance').textContent='0.00 KM';toast('Vehicle reset')}
+document.addEventListener('keydown',e=>{if(['ArrowUp','ArrowDown','ArrowLeft','ArrowRight','Space'].includes(e.code))e.preventDefault();keys.add(e.code);if(e.code==='Escape')pause();if(e.code==='KeyC'){cameraMode=(cameraMode+1)%4;toast(['CHASE CAMERA','COCKPIT VIEW','CLOSE CHASE','FAR CHASE'][cameraMode])}if(e.code==='KeyR')reset()},true)
+document.addEventListener('keyup',e=>keys.delete(e.code),true)
 addEventListener('blur',()=>{keys.clear();Object.keys(touch).forEach(k=>touch[k]=false);testThrottleUntil=0})
 $('hud-camera').addEventListener('click',()=>{cameraMode=(cameraMode+1)%4;toast(['CHASE CAMERA','COCKPIT VIEW','CLOSE CHASE','FAR CHASE'][cameraMode])})
 $('hud-pause').addEventListener('click',pause)
@@ -512,7 +540,7 @@ function update(dt){
  carAnchor.rotation.z=THREE.MathUtils.damp(carAnchor.rotation.z,roadRoll-steer*.028*speedFactor-Math.sign(lateralVelocity)*Math.min(.075,Math.abs(lateralVelocity)*.014)*(spec.roll||1),4.2,dt)
  const bodyPitch=THREE.MathUtils.clamp((gas?1:0)-(brake?1:0),-1,1)*Math.min(.045,Math.abs(speed)/2400)
  carAnchor.rotation.x=THREE.MathUtils.damp(carAnchor.rotation.x,bodyPitch,4.5,dt)
- carAnchor.position.y=roadHeight(trackZ)+(spec.ride||0)+.045+Math.sin(distance*.42)*Math.min(.025,Math.abs(speed)/3000)
+ carAnchor.position.y=roadHeight(trackZ)+(spec.ride||0)+.015+Math.sin(distance*.42)*Math.min(.02,Math.abs(speed)/3200)
  carMesh.userData.wheels.forEach(w=>w.node.position.copy(w.basePosition))
  carMesh.updateMatrixWorld(true)
  const wheelTargets=carMesh.userData.wheels.map((w,i)=>{
