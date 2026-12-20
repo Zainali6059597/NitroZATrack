@@ -1,21 +1,28 @@
 # Z.A Racing
 
-**Private Mountain Drive** — an original Z.A Racing driving prototype built alongside an open-source driving foundation.
+**Private Mountain Drive** — a Z.A Racing experience built around the original open-source STRADA driving simulation.
 
-## Original Z.A drive page
+## Main game: STRADA runtime
 
-The project now includes a separate Z.A-authored Three.js driving page with:
-- A straight multi-lane road and a looping roadside environment
-- Seven selectable vehicle profiles: Porsche 911 Carrera S, Lamborghini Revuelto, McLaren 720S, Porsche 911 GT3 RS, Land Rover Defender, Mercedes-AMG GT and Mercedes-Benz G-Wagon
-- Basic acceleration, braking, steering, speed display and three camera positions
-- Keyboard, touch and standard gamepad input
+The primary **ENTER THE DRIVE** button launches the actual STRADA game at `/strada/`, built from the pinned upstream revision:
 
-The first-pass vehicle meshes are procedural visual prototypes, not licensed manufacturer 3D models. Vehicle names are used to identify the requested profiles; production-quality model assets and per-car tuned physics remain future integration work.
+- Upstream: [Leonxlnx/Strada](https://github.com/Leonxlnx/Strada)
+- Pinned revision: `49c6e860c5370dbeac152e8b1a59f57cb88c219a`
+- The original `src/renderer.js`, `src/main.js`, vehicle simulation, route, landscape, traffic, weather, lighting, audio, cockpit, damage and game systems are built from upstream source.
+- The upstream MIT licence is included in the deployed output as `STRADA-LICENSE.txt`.
 
-## STRADA foundation
+This is a real upstream game build, not a reimplementation or a compatibility shim. The revision is pinned so the game cannot silently change when upstream moves.
 
-The original route simulation remains available as a separate foundation. Its driving simulation, route environment, vehicle systems and supporting assets are based on [STRADA](https://github.com/Leonxlnx/Strada), distributed under the MIT License. Its licence and third-party notices are retained in the deployed output.
+## Z.A prototype
+
+The earlier Z.A-authored Three.js prototype remains available at `/za-drive.html` for comparison and development. It includes seven selectable vehicle profiles, keyboard/touch/gamepad controls, a basic road, speed display and camera positions. Its first-pass vehicle meshes are visual prototypes, not licensed manufacturer models.
 
 ## Build
 
-Run `npm run build`. The build wrapper fetches a pinned upstream STRADA revision, applies the Z.A brand layer, adds the original Z.A drive page and builds both pages with Vite.
+Run `npm run build`. The build validates the Z.A prototype, builds the Z.A landing page and diagnostics, fetches the pinned STRADA revision, installs its locked dependencies, and builds the full STRADA game into `dist/strada/`.
+
+The build requires Git, Node.js/npm, Python 3 and curl. STRADA's original project instructions and tests are documented in its upstream README.
+
+## Deployment safety
+
+Changes for STRADA integration are developed on `integrate/strada-runtime`. Production deployment is not part of this change.
