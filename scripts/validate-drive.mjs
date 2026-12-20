@@ -140,6 +140,10 @@ const required = [
   ['context restoration renderer resize', 'renderDiagnostics.contextRestoredAt=performance.now()'],
   ['render loop advances physics while render is suspended', 'const gl=renderer.getContext(),canRender=!document.hidden&&!renderDiagnostics.contextLost&&!gl.isContextLost()'],
   ['initial renderer diagnostics snapshot', 'inspectRenderState(performance.now())'],
+  ['reduced GPU pixel budget', 'Math.sqrt(900000/(innerWidth*innerHeight))'],
+  ['render FPS counts successful GPU frames only', 'renderer.render(scene,camera);renderDiagnostics.frameCount++;diagnosticFrameCount++'],
+  ['visible Build 34.2 runtime stamp', 'WHEEL RIG AUDIT · 7 ASSETS · BUILD 34.2'],
+  ['renderer diagnostics expose GPU resource counts', "' · GPU '+renderDiagnostics.gpuGeometries+'G/'+renderDiagnostics.gpuTextures+'T · losses '"]
   ['GPU geometry and texture counters', 'gpuGeometries:renderer.info.memory.geometries,gpuTextures:renderer.info.memory.textures'],
   ['compact tree canopy instance indexing', 'let canopyDarkCount=0,canopyLightCount=0'],
   ['tree canopy instance counts match populated slots', 'treeCanopyA.count=canopyDarkCount;treeCanopyAAlt.count=canopyLightCount']
