@@ -142,7 +142,7 @@ const required = [
   ['initial renderer diagnostics snapshot', 'inspectRenderState(performance.now())'],
   ['reduced GPU pixel budget', 'Math.sqrt(520000/(innerWidth*innerHeight))'],
   ['render FPS counts successful GPU frames only', 'renderer.render(scene,camera);renderDiagnostics.frameCount++;diagnosticFrameCount++'],
-  ['visible Build 34.2 runtime stamp', 'WHEEL RIG AUDIT · 7 ASSETS · BUILD 34.2'],
+  ['visible Build 35 runtime stamp', 'WHEEL RIG AUDIT · 7 ASSETS · BUILD 35'],
   ['renderer diagnostics expose GPU resource counts', "' · GPU '+renderDiagnostics.gpuGeometries+'G/'+renderDiagnostics.gpuTextures+'T · losses '"],
   ['GPU geometry and texture counters', 'gpuGeometries:renderer.info.memory.geometries,gpuTextures:renderer.info.memory.textures'],
   ['compact tree canopy instance indexing', 'let canopyDarkCount=0,canopyLightCount=0'],
@@ -155,10 +155,16 @@ const required = [
   ['four selectable camera modes including cockpit', 'cameraMode=(cameraMode+1)%4'],
   ['dedicated cockpit camera offset', 'new THREE.Vector3(0,1.18,.12)'],
   ['close third-person camera offset', 'new THREE.Vector3(0,2.75,6.1)'],
+
+]
+const missing = required.filter(([, token]) => !source.includes(token)).map(([label]) => label)
+const css = fs.readFileSync(new URL('../src/za-drive.css', import.meta.url), 'utf8')
+const cssRequired = [
   ['garage selector leaves 3D vehicle visible', 'width:min(54vw,760px)'],
   ['garage car selector uses two-column cards', 'grid-template-columns:repeat(2,minmax(0,1fr))']
 ]
-const missing = required.filter(([, token]) => !source.includes(token)).map(([label]) => label)
+const cssMissing = cssRequired.filter(([, token]) => !css.includes(token)).map(([label]) => label)
+missing.push(...cssMissing)
 const assets = [...source.matchAll(/asset:'\.\/assets\/cars\/([^']+\.glb)'/g)].map(match => match[1])
 if (assets.length !== 7) missing.push(`seven vehicle asset profiles (found ${assets.length})`)
 if (!source.includes("wheelAuditRegistry.set(spec.name,{...model.userData.wheelRigReport,status:'success',error:null})")) missing.push('per-vehicle runtime audit registry write')
