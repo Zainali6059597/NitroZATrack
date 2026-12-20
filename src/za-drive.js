@@ -19,7 +19,7 @@ const mobileRender=matchMedia('(pointer:coarse)').matches
 const driveCanvas=$('drive-world')
 let rendererInitError=null
 let renderer
-try{renderer=new THREE.WebGLRenderer({canvas:driveCanvas,antialias:!mobileRender,powerPreference:'high-performance',failIfMajorPerformanceCaveat:false})}catch(error){rendererInitError=String(error?.message||error);driveCanvas.dataset.zaRendererError=rendererInitError;console.error('ZA renderer initialization failed:',error);throw error}
+try{renderer=new THREE.WebGLRenderer({canvas:driveCanvas,antialias:!mobileRender,powerPreference:'high-performance',failIfMajorPerformanceCaveat:false})}catch(error){rendererInitError=String(error?.message||error);driveCanvas.dataset.zaRendererError=rendererInitError;console.error('ZA renderer initialization failed:',error);const failure=document.createElement('div');failure.id='za-render-fatal';failure.style.cssText='position:fixed;z-index:99999;inset:16px auto auto 16px;max-width:calc(100vw - 32px);padding:14px 16px;background:#260d12;color:#ffe6e8;border:1px solid #e34b5a;border-radius:8px;font:12px/1.5 ui-monospace,monospace';failure.textContent='ZA RACING · WEBGL INITIALIZATION FAILED · '+rendererInitError;document.body.append(failure);throw error}
 renderer.setPixelRatio(Math.min(devicePixelRatio,mobileRender?1.25:1.75))
 renderer.setSize(innerWidth,innerHeight,false)
 const renderDiagnostics={rendererReady:true,contextLost:false,frameCount:0,lastRenderAt:0,lastRenderError:null,canvasWidth:0,canvasHeight:0,drawCalls:0,triangles:0,visibleMeshes:0,totalMeshes:0,roadVisible:false,showroomVisible:true,vehicleLoaded:false,vehicleVisible:false,vehicleBounds:null,cameraPosition:null,cameraDirection:null,fps:0}
