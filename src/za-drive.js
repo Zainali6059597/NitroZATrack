@@ -566,7 +566,8 @@ function cameraUpdate(dt){
 }
 camera.position.set(6.8,3.1,7.4);camera.lookAt(carAnchor.position.x,.85,0)
 let last=performance.now()
-function frame(now){requestAnimationFrame(frame);if(document.hidden||renderDiagnostics.contextLost||renderer.getContext().isContextLost())return;const dt=Math.min((now-last)/1000,.04);last=now;try{update(dt);cameraUpdate(dt);renderer.render(scene,camera);renderDiagnostics.frameCount++;renderDiagnostics.lastRenderError=null;if(renderDiagnostics.frameCount%15===0)inspectRenderState(now)}catch(error){renderDiagnostics.lastRenderError=String(error?.message||error);console.error('ZA Racing render loop error:',error);inspectRenderState(now)}}
+function frame(now){requestAnimationFrame(frame);const dt=Math.min((now-last)/1000,.04);last=now;try{update(dt);cameraUpdate(dt);const gl=renderer.getContext(),canRender=!document.hidden&&!renderDiagnostics.contextLost&&!gl.isContextLost();if(canRender){renderer.render(scene,camera);renderDiagnostics.frameCount++;renderDiagnostics.lastRenderError=null}if(renderDiagnostics.frameCount%15===0||renderDiagnostics.contextLost||gl.isContextLost())inspectRenderState(now)}catch(error){renderDiagnostics.lastRenderError=String(error?.message||error);console.error('ZA Racing render loop error:',error);inspectRenderState(now)}}
+inspectRenderState(performance.now())
 requestAnimationFrame(frame)
 addEventListener('resize',()=>{camera.aspect=innerWidth/innerHeight;camera.updateProjectionMatrix();renderer.setPixelRatio(Math.max(.65,Math.min(devicePixelRatio,mobileRender?1:1.15,Math.sqrt(1600000/(innerWidth*innerHeight)))));renderer.setSize(innerWidth,innerHeight,false);inspectRenderState(performance.now())})
 document.addEventListener('visibilitychange',()=>{last=performance.now();if(document.hidden&&audioContext)audioContext.suspend().catch(()=>{})})
