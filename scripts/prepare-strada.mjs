@@ -16,7 +16,8 @@ function once(source,pattern,replacement,label){
 function appendToArray(source,exportName,addition){
   const start=source.indexOf(exportName)
   if(start<0)throw new Error('Missing '+exportName)
-  const end=source.indexOf('\n]\n',start)
+  let end=source.indexOf('\n]\n',start)
+  if(end<0)end=source.indexOf('\n].map',start)
   if(end<0)throw new Error('Could not find end of '+exportName)
   return source.slice(0,end)+'\n'+addition+source.slice(end)
 }
