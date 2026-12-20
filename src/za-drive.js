@@ -56,8 +56,7 @@ function runMinimalWebGLProbe(){
  const panel=document.getElementById('za-webgl-probe');if(panel)panel.textContent='FRESH CONTEXT PROBE · '+(result.clearSucceeded?'PASS':'FAIL')+' · '+(result.contextType||'none')+' · '+(result.version||result.error||'no details')+' · MAX TEX '+(result.maxTextureSize||'—')+' · PIXEL '+(result.clearPixel||'—')
  return result
 }
-driveCanvas.addEventListener('webglcontextlost',event=>{event.preventDefault();renderDiagnostics.contextLost=true;renderDiagnostics.contextLossCount++;renderDiagnostics.contextLostAt=performance.now();renderDiagnostics.lastRenderError='WebGL context lost'+(event.statusMessage?' · '+event.statusMessage:'');console.error('ZA Racing WebGL context lost; render loop suspended until restoration')})
- if(!window.__ZA_WEBGL_PROBE__)runMinimalWebGLProbe()
+driveCanvas.addEventListener('webglcontextlost',event=>{event.preventDefault();renderDiagnostics.contextLost=true;renderDiagnostics.contextLossCount++;renderDiagnostics.contextLostAt=performance.now();renderDiagnostics.lastRenderError='WebGL context lost'+(event.statusMessage?' · '+event.statusMessage:'');console.error('ZA Racing WebGL context lost; render loop suspended until restoration');if(!window.__ZA_WEBGL_PROBE__)runMinimalWebGLProbe()})
 driveCanvas.addEventListener('webglcontextrestored',()=>{renderDiagnostics.contextLost=false;renderDiagnostics.contextRestoredAt=performance.now();renderDiagnostics.lastRenderError=null;renderer.setPixelRatio(Math.max(.65,Math.min(devicePixelRatio,mobileRender?.82:1,Math.sqrt(520000/(innerWidth*innerHeight)))));renderer.setSize(innerWidth,innerHeight,false);last=performance.now();console.info('ZA Racing WebGL context restored; renderer resources will be rebuilt by Three.js')})
 renderer.shadowMap.enabled=false
 renderer.shadowMap.autoUpdate=false
