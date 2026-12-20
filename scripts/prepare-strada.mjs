@@ -92,6 +92,10 @@ await edit('src/motor.js',s=>{
     'const sourceBody=group(),wheel=group()\n  const body=id===6?boxyUtilityBody():sourceBody\n  return prepareCalipers({id:id%3,variant,label,lite,offset,radius,frontRadius,rear,front,tail,body,wheel})','seventh utility body selection')
   return s
 },'vehicle body mapping')
+await edit('src/main.js',s=>{
+  s=once(s,/import \\{Renderer\\} from '\\.\\/renderer\\.js'\\n/,'','defer renderer module')
+  return once(s,'  async prepare(){',\"  async prepare(){\\n    const {Renderer}=await import('./renderer.js')\",'load renderer on prepare')
+},'dynamic renderer chunk')
 await edit('src/renderer.js',s=>once(s,/new Motor\(this\.trafficData\[id\],/,'new Motor(this.trafficData[id%this.trafficData.length],','seven-car reflector fallback'),'seven-car reflector fallback')
 await edit('src/chassis.js',s=>{
   const addition=[
