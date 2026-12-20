@@ -311,4 +311,21 @@ const diagnosticMissing = diagnosticChecks.filter(([, token]) => !diagnosticSour
 if (!diagnosticHtml.includes('src="/src/webgl-diagnostics.js"')) diagnosticMissing.push('diagnostic page loads isolated test module')
 if (!diagnosticCss.includes('.viewport canvas')) diagnosticMissing.push('diagnostic canvas styling')
 if (diagnosticMissing.length) { console.error('Build 43 diagnostics validation FAILED:'); for (const item of diagnosticMissing) console.error(' - ' + item); process.exit(1) }
-console.log(`ZA Racing validation PASS: ${required.length} physics/rig checks, ${assets.length} vehicle profiles, ${auditReliabilityChecks.length} audit reliability checks.`)
+const drivingFeatureChecks = [
+ ['brake plus throttle launch-control staging','const launchReady=gas&&brake&&Math.abs(speed)<3'],
+ ['launch release torque window','launchBoostUntil=performance.now()+1400'],
+ ['launch-specific engine audio state','const launchTone=launchActive?1.25'],
+ ['manual gear up/down controls','gearUp:held(\'gearUp\')'],
+ ['manual transmission ratio model','const gearRatios=[0,3.05,2.18,1.62,1.25,.98,.78]'],
+ ['automatic and manual transmission toggle','transmissionMode=transmissionMode===\'MANUAL\'?\'AUTO\':\'MANUAL\''],
+ ['customizable keybind persistence','localStorage.setItem(\'za-racing-keybinds\''],
+ ['keybind capture interface','bindingAction=button.dataset.bind'],
+ ['keybind duplicate protection','KEY ALREADY USED'],
+ ['launch control hint','HOLD BRAKE + GAS FOR LAUNCH CONTROL']
+]
+const drivingMissing=drivingFeatureChecks.filter(([,token])=>!source.includes(token)).map(([label])=>label)
+if(drivingMissing.length){console.error('ZA Racing driving features validation FAILED:');for(const item of drivingMissing)console.error(' - '+item);process.exit(1)}
+const drivingHtml=fs.readFileSync(new URL('../za-drive.html',import.meta.url),'utf8')
+const drivingCss=fs.readFileSync(new URL('../src/za-drive.css',import.meta.url),'utf8')
+if(!drivingHtml.includes('id=\"bind-panel\"')||!drivingCss.includes('.bind-panel{')){console.error('ZA Racing controls UI validation FAILED');process.exit(1)}
+console.log(`ZA Racing validation PASS: ${required.length} physics/rig checks, ${assets.length} vehicle profiles, ${auditReliabilityChecks.length} audit reliability checks, ${drivingFeatureChecks.length} new driving feature checks.`)
