@@ -123,7 +123,23 @@ const required = [
   ['sustained throttle test captures suspension state changes', 'suspensionStateChanges:throttleTest.stateChanges'],
   ['sustained throttle test publishes runtime report', 'window.__ZA_THROTTLE_TEST__=result'],
   ['touch controls capture held pointer input', 'b.setPointerCapture(e.pointerId)'],
-  ['stuck input clears on window blur', "addEventListener('blur',()=>{keys.clear()"]
+  ['stuck input clears on window blur', "addEventListener('blur',()=>{keys.clear()"],
+  ['instanced mountain batching', 'new THREE.InstancedMesh(new THREE.ConeGeometry(1,1,6+i)'],
+  ['instanced pine batching', 'const treeTrunks=new THREE.InstancedMesh'],
+  ['instanced rock batching', 'const rocks=new THREE.InstancedMesh'],
+  ['instanced road marking batching', 'const dashGeometry=new THREE.BoxGeometry(.14,.035,7),dashMesh=new THREE.InstancedMesh'],
+  ['instanced roadside batching', 'const postPoles=new THREE.InstancedMesh'],
+  ['dynamic instanced scenery updates', 'updateRoadsideInstances(roadOffset)'],
+  ['GPU shadow map budget disabled', 'renderer.shadowMap.enabled=false'],
+  ['low-power renderer context options', "powerPreference:'low-power'"],
+  ['bounded render pixel ratio', 'Math.sqrt(1600000/(innerWidth*innerHeight))'],
+  ['vehicle material disposal helper', 'function disposeVehicleModel(model)'],
+  ['audit-only vehicle material cleanup', 'disposeVehicleModel(auditedModel)'],
+  ['vehicle switch material cleanup', 'disposeVehicleModel(carMesh)'],
+  ['context loss event counter', 'renderDiagnostics.contextLossCount++'],
+  ['context restoration renderer resize', 'renderDiagnostics.contextRestoredAt=performance.now()'],
+  ['render loop suspends on lost context', 'renderDiagnostics.contextLost||renderer.getContext().isContextLost()'],
+  ['GPU geometry and texture counters', 'gpuGeometries:renderer.info.memory.geometries,gpuTextures:renderer.info.memory.textures']
 ]
 const missing = required.filter(([, token]) => !source.includes(token)).map(([label]) => label)
 const assets = [...source.matchAll(/asset:'\.\/assets\/cars\/([^']+\.glb)'/g)].map(match => match[1])
