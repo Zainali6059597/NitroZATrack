@@ -34,11 +34,10 @@ const cars=`export const lineup = [
 await edit('src/motor.js',s=>once(s,/export const lineup = \[[\s\S]*?\n\]/,cars,'seven-car lineup'),'seven-car lineup')
 await edit('src/motor.js',s=>{
   s=once(s,/const res=await binary\('\.\/models\/'\+id\+\(lite\?'-lite':''\)\+'\.car'\)/,
-    "const modelId=lite?id:([0,1,2,0,4,1,5][id]??id)\n  const res=await binary('./models/'+modelId+(lite?'-lite':'')+'.car')",'vehicle asset selection')
-  s=once(s,/const label=localVehicles\[id-3\]\?\?lineup\[id\]\?\.name/,
-    "const label=lite&&id>=3?localVehicles[id-3]:lineup[id]?.name??localVehicles[id-3]",'vehicle labels')
-  s=once(s,/return prepareCalipers\(\{id:id%3,variant,label,lite,offset,radius,frontRadius,rear,front,tail,body:group\(\),wheel:group\(\)\}\)/,
-    "return prepareCalipers({id:id%3,variant,label,lite,offset,radius,frontRadius,rear,front,tail,body:group(),wheel:group()})",'model profile mapping')
+    `const modelId=[0,1,2,3,4,5,1][id]??0
+  let res=await binary('./models/'+modelId+(lite?'-lite':'')+'.car')
+  if(!res.ok&&!lite&&modelId>=3)res=await binary('./models/'+modelId+'-lite.car')`,'six distinct model bodies plus seventh fallback')
+  s=once(s,/const label=localVehicles\[id-3\]\?\?lineup\[id\]\?\.name/,"const label=lineup[id]?.name??localVehicles[id-3]",'player vehicle labels')
   return s
 },'vehicle body mapping')
 await edit('src/renderer.js',s=>once(s,/new Motor\(this\.trafficData\[id\],/,'new Motor(this.trafficData[id%this.trafficData.length],','seven-car reflector fallback'),'seven-car reflector fallback')
