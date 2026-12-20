@@ -124,7 +124,7 @@ const required = [
   ['visible mesh and scene diagnostics', 'visibleMeshes,totalMeshes'],
   ['camera direction and vehicle bounds diagnostics', 'cameraDirection:direction.toArray()'],
   ['render loop catches and reports runtime errors', "console.error('ZA Racing render loop error:',error)"],
-  ['first-frame camera placement is explicit', 'camera.position.set(6.8,3.1,7.4)'],
+  ['first-frame camera placement is explicit', 'camera.position.set(4.8,2.8,6.8)'],
   ['sustained throttle test input override', 'performance.now()<testThrottleUntil'],
   ['sustained throttle test captures speed and distance', 'peakSpeed:+throttleTest.peakSpeed.toFixed(2)'],
   ['sustained throttle test captures suspension state changes', 'suspensionStateChanges:throttleTest.stateChanges'],
