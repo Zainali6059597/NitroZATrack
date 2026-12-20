@@ -11,6 +11,13 @@ export default defineConfig({
     outDir:resolve(process.cwd(),'dist'),
     emptyOutDir:true,
     sourcemap:false,
-    rollupOptions:{}
+    rollupOptions:{
+      output:{
+        manualChunks(id){
+          if(id.includes('/node_modules/three/'))return 'three-engine'
+          if(id.includes('/node_modules/qrcode-generator/'))return 'qr-code'
+        }
+      }
+    }
   }
 })
