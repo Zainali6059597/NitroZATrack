@@ -67,7 +67,16 @@ for(const [label,file] of [['road hardware','road-hardware.js'],['sign kits','si
   check('Isolated '+label+' module has no relative imports',!moduleSource.includes("from './")&&!moduleSource.includes('from "./')&&!moduleSource.includes("from '../")&&!moduleSource.includes('from "../')&&!moduleSource.includes("import './")&&!moduleSource.includes('import "./'))
   check('Isolated '+label+' chunk is emitted',assetFiles.some(name=>name.startsWith('strada-'+(label==='road hardware'?'road-hardware':label==='sign kits'?'sign-kits':'road-bands')+'-')&&name.endsWith('.js')))
 }
-for(const c of checks)console.log((c.ok?'PASS ':'FAIL ')+c.name)
+
+check('Menu and private-drive UI are dynamically loaded',main.includes("import('./menu.js')")&&main.includes("import('./duo.js')")&&!main.includes("import {Menu}")&&!main.includes("import {Duo}"))
+check('Deferred menu and private-drive chunks are emitted',assetFiles.some(name=>name.startsWith('menu-')&&name.endsWith('.js'))&&assetFiles.some(name=>name.startsWith('duo-')&&name.endsWith('.js')))
+check('Dependency-free shared foundations are emitted as a dedicated chunk',assetFiles.some(name=>name.startsWith('strada-core-utils-')&&name.endsWith('.js')))
+const bundleStats=await Promise.all(assetFiles.filter(name=>name.endsWith('.js')).map(async name=>({name,size:(await stat(resolve(dist,'assets',name))).size})))
+const entryBundle=bundleStats.find(x=>x.name.startsWith('index-'))
+const rendererBundle=bundleStats.find(x=>x.name.startsWith('renderer-'))
+check('Main entry is smaller than the previous 417.97 KB baseline',!!entryBundle&&entryBundle.size<417.97*1024)
+check('Lazy renderer is smaller than the previous 782.54 KB baseline',!!rendererBundle&&rendererBundle.size<782.54*1024)
+\nfor(const c of checks)console.log((c.ok?'PASS ':'FAIL ')+c.name)
 const failed=checks.filter(c=>!c.ok)
 console.log('STRADA migration validation: '+(checks.length-failed.length)+'/'+checks.length+' passed.')
 if(failed.length)process.exitCode=1
